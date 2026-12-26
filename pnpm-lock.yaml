@@ -268,6 +268,10 @@ importers:
       '@y2k/contracts':
         specifier: workspace:*
         version: link:../contracts
+    devDependencies:
+      '@y2k/audio-engine':
+        specifier: workspace:*
+        version: link:../audio-engine
 
   packages/audio-engine:
     dependencies:

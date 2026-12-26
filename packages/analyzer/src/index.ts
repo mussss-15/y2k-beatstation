@@ -1,6 +1,6 @@
-/**
- * Core DSP math utilities for local offline audio analysis (M8 foundation).
- */
+export * from './loudness.js';
+export * from './mix-doctor.js';
+
 export function computeRmsDbfs(samples: Float32Array): number {
   if (samples.length === 0) return -Infinity;
   let sumSq = 0;

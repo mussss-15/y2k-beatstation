@@ -1,9 +1,22 @@
 import {
   assertDspExports,
   DSP_MAX_BLOCK_FRAMES,
+  packBinaryRenderPlan,
+  type BinaryPlanEvent,
   type EngineKindId,
   type RawDspExports,
 } from '@y2k/contracts';
+
+export interface StemRenderBlock {
+  masterL: Float32Array;
+  masterR: Float32Array;
+  preL: Float32Array;
+  preR: Float32Array;
+  dryL: Float32Array[];
+  dryR: Float32Array[];
+  wetL: Float32Array[];
+  wetR: Float32Array[];
+}
 
 export class DspWasmInstance {
   private readonly raw: RawDspExports;
@@ -68,6 +81,128 @@ export class DspWasmInstance {
     this.raw.dsp_set_song_tuning(this.ptr, detuneCents, tuneDrums ? 1 : 0);
   }
 
+  setStripMix(
+    trackIdx: number,
+    faderDb: number,
+    pan: number,
+    sendA: number,
+    sendB: number,
+    width: number,
+    mute: boolean,
+    solo: boolean,
+  ): void {
+    this.ensureAlive();
+    this.raw.dsp_set_strip_mix(
+      this.ptr,
+      trackIdx,
+      faderDb,
+      pan,
+      sendA,
+      sendB,
+      width,
+      mute ? 1 : 0,
+      solo ? 1 : 0,
+    );
+  }
+
+  setStripEq(trackIdx: number, bandIdx: number, freq: number, gainDb: number, q: number): void {
+    this.ensureAlive();
+    this.raw.dsp_set_strip_eq(this.ptr, trackIdx, bandIdx, freq, gainDb, q);
+  }
+
+  setStripComp(
+    trackIdx: number,
+    enabled: boolean,
+    thresholdDb: number,
+    ratio: number,
+    attackMs: number,
+    releaseMs: number,
+    scSrc = -1,
+  ): void {
+    this.ensureAlive();
+    this.raw.dsp_set_strip_comp(
+      this.ptr,
+      trackIdx,
+      enabled ? 1 : 0,
+      thresholdDb,
+      ratio,
+      attackMs,
+      releaseMs,
+      scSrc,
+    );
+  }
+
+  setStripColor(trackIdx: number, slotIdx: number, moduleId: number, amount: number): void {
+    this.ensureAlive();
+    this.raw.dsp_set_strip_color(this.ptr, trackIdx, slotIdx, moduleId, amount);
+  }
+
+  setSends(
+    reverbDecayS: number,
+    reverbDamp: number,
+    delayBpm: number,
+    delayBeats: number,
+    delayFeedback: number,
+  ): void {
+    this.ensureAlive();
+    this.raw.dsp_set_sends(
+      this.ptr,
+      reverbDecayS,
+      reverbDamp,
+      delayBpm,
+      delayBeats,
+      delayFeedback,
+    );
+  }
+
+  setMasterMode(loudDemo: boolean, bypassed = false): void {
+    this.ensureAlive();
+    this.raw.dsp_set_master_mode(this.ptr, loudDemo ? 1 : 0, bypassed ? 1 : 0);
+  }
+
+  setMasterMakeup(makeupDb: number, ceilingDbtp: number): void {
+    this.ensureAlive();
+    this.raw.dsp_set_master_makeup(this.ptr, makeupDb, ceilingDbtp);
+  }
+
+  enableStemTap(enable: boolean): void {
+    this.ensureAlive();
+    this.raw.dsp_enable_stem_tap(this.ptr, enable ? 1 : 0);
+  }
+
+  loadPlan(events: readonly BinaryPlanEvent[], version = 1): void {
+    this.ensureAlive();
+    const packed = packBinaryRenderPlan(events);
+    const dstPtr = this.raw.dsp_alloc_plan_buf(this.ptr, packed.byteLength);
+    if (packed.byteLength > 0 && dstPtr !== 0) {
+      new Uint8Array(this.raw.memory.buffer, dstPtr, packed.byteLength).set(packed);
+    }
+    this.raw.dsp_commit_plan(this.ptr, version);
+  }
+
+  setTransport(
+    playing: boolean,
+    seekSample = -1,
+    loopStart = 0,
+    loopEnd = 0,
+    looping = false,
+  ): void {
+    this.ensureAlive();
+    this.raw.dsp_transport(
+      this.ptr,
+      playing ? 1 : 0,
+      seekSample,
+      loopStart,
+      loopEnd,
+      looping ? 1 : 0,
+    );
+  }
+
+  getPlayheadSample(): number {
+    this.ensureAlive();
+    return this.raw.dsp_get_playhead_sample(this.ptr) >>> 0;
+  }
+
   noteOn(
     trackIdx: number,
     midiNote: number,
@@ -100,6 +235,43 @@ export class DspWasmInstance {
 
   renderAll(totalFrames: number, blockSize = 128): { left: Float32Array; right: Float32Array } {
     return this.renderLoop(totalFrames, blockSize, (n) => this.raw.dsp_process_all(this.ptr, n));
+  }
+
+  /**
+   * Single-pass simultaneous block processor returning Master + Pre-Master + 16 Dry + 16 Wet (PERF-03).
+   */
+  processStemsChunk(frames: number): StemRenderBlock {
+    this.ensureAlive();
+    const n = Math.min(Math.max(1, frames), DSP_MAX_BLOCK_FRAMES);
+    this.raw.dsp_process_all(this.ptr, n);
+    const buf = this.raw.memory.buffer;
+    const copy = (ptr: number) => new Float32Array(new Float32Array(buf, ptr, n));
+    const dryL: Float32Array[] = [];
+    const dryR: Float32Array[] = [];
+    const wetL: Float32Array[] = [];
+    const wetR: Float32Array[] = [];
+    for (let t = 0; t < 16; t += 1) {
+      dryL.push(copy(this.raw.dsp_dry_l_ptr(this.ptr, t)));
+      dryR.push(copy(this.raw.dsp_dry_r_ptr(this.ptr, t)));
+      wetL.push(copy(this.raw.dsp_wet_l_ptr(this.ptr, t)));
+      wetR.push(copy(this.raw.dsp_wet_r_ptr(this.ptr, t)));
+    }
+    return {
+      masterL: copy(this.raw.dsp_out_l_ptr(this.ptr)),
+      masterR: copy(this.raw.dsp_out_r_ptr(this.ptr)),
+      preL: copy(this.raw.dsp_pre_l_ptr(this.ptr)),
+      preR: copy(this.raw.dsp_pre_r_ptr(this.ptr)),
+      dryL,
+      dryR,
+      wetL,
+      wetR,
+    };
+  }
+
+  getMeters(): Float32Array {
+    this.ensureAlive();
+    const ptr = this.raw.dsp_meters_ptr(this.ptr);
+    return new Float32Array(new Float32Array(this.raw.memory.buffer, ptr, 64));
   }
 
   private renderLoop(

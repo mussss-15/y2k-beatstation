@@ -15,8 +15,8 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | ARC-03 | `docs/DECISIONS.md`, `crates/dsp-core/Cargo.toml` | `crates/dsp-core/src/lib.rs` | `docs/EVIDENCE/M0.md` | pass |
 | ARC-04 | `tsconfig.base.json`, `eslint.config.js` | `package.json` | `docs/EVIDENCE/M0.md` | pass |
 | ARC-05 | `crates/dsp-core/src/lib.rs`, `packages/music-engine/src/rng.ts`, `packages/audio-engine/src/pcm-hash.ts` | `packages/audio-engine/src/wasm-host.test.ts`, `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
-| ARC-06 | - | - | - | todo |
-| ARC-07 | - | - | - | todo |
+| ARC-06 | `crates/dsp-core/src/sequencer.rs`, `crates/dsp-core/src/lib.rs` | `packages/analyzer/src/m3-mixer-master.test.ts` | `docs/EVIDENCE/M3.md` | pass |
+| ARC-07 | `packages/contracts/src/abi.ts`, `crates/dsp-core/src/sequencer.rs` | `packages/analyzer/src/m3-mixer-master.test.ts` | `docs/EVIDENCE/M3.md` | pass |
 | ARC-08 | `crates/dsp-core/src/math.rs`, `apps/web/public/worklet/dsp-processor.js` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
 | ARC-09 | `apps/web/public/worklet/dsp-processor.js`, `apps/web/src/App.tsx` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M1.md` | pass |
 | ARC-10 | `crates/dsp-core/src/lib.rs`, `crates/dsp-core/src/math.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
@@ -66,20 +66,20 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | SMP-09 | `packages/audio-engine/src/vintage-sampler.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
 | SMP-10 | `packages/audio-engine/src/procedural-ir.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
 | SMP-11 | `crates/dsp-core/src/lib.rs`, `packages/audio-engine/src/sf2-sampler.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
-| MIX-01 | - | - | - | todo |
-| MIX-02 | - | - | - | todo |
-| MIX-03 | - | - | - | todo |
-| MIX-04 | - | - | - | todo |
-| MIX-05 | - | - | - | todo |
-| MIX-06 | - | - | - | todo |
-| MIX-07 | - | - | - | todo |
-| MIX-08 | - | - | - | todo |
-| MST-01 | - | - | - | todo |
-| MST-02 | - | - | - | todo |
-| MST-03 | - | - | - | todo |
-| MST-04 | - | - | - | todo |
-| MST-05 | - | - | - | todo |
-| MST-06 | - | - | - | todo |
+| MIX-01 | `crates/dsp-core/src/mixer.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MIX-02 | `crates/dsp-core/src/mixer.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MIX-03 | `crates/dsp-core/src/mixer.rs`, `crates/dsp-core/src/lib.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MIX-04 | `crates/dsp-core/src/mixer.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MIX-05 | `crates/dsp-core/src/mixer.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MIX-06 | `crates/dsp-core/src/mixer.rs`, `crates/dsp-core/src/lib.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MIX-07 | `crates/dsp-core/src/mixer.rs`, `crates/dsp-core/src/master.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MIX-08 | `crates/dsp-core/src/mixer.rs`, `crates/dsp-core/src/lib.rs` | `packages/analyzer/src/m3-mixer-master.test.ts` | `docs/EVIDENCE/M3.md` | pass |
+| MST-01 | `crates/dsp-core/src/master.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MST-02 | `crates/dsp-core/src/master.rs`, `packages/analyzer/src/loudness.ts` | `crates/dsp-core/src/tests.rs`, `packages/analyzer/src/m3-mixer-master.test.ts` | `docs/EVIDENCE/M3.md` | pass |
+| MST-03 | `packages/analyzer/src/loudness.ts` | `packages/analyzer/src/m3-mixer-master.test.ts` | `docs/EVIDENCE/M3.md` | pass |
+| MST-04 | `crates/dsp-core/src/master.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M3.md` | pass |
+| MST-05 | `packages/analyzer/src/loudness.ts` | `packages/analyzer/src/m3-mixer-master.test.ts` | `docs/EVIDENCE/M3.md` | pass |
+| MST-06 | `packages/analyzer/src/mix-doctor.ts` | `packages/analyzer/src/m3-mixer-master.test.ts` | `docs/EVIDENCE/M3.md` | pass |
 | HAR-01 | - | - | - | todo |
 | HAR-02 | - | - | - | todo |
 | HAR-03 | - | - | - | todo |

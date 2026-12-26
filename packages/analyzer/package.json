@@ -10,5 +10,8 @@
   },
   "dependencies": {
     "@y2k/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@y2k/audio-engine": "workspace:*"
   }
 }

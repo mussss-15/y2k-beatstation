@@ -872,3 +872,223 @@ fn syn06_pro_drums_all_8_pieces_hat_choke_variation_and_ablation() {
     assert_eq!(DrumPiece::from_midi_note(36), DrumPiece::Kick);
     assert_eq!(DrumPiece::from_midi_note(49), DrumPiece::CrashFx);
 }
+
+#[test]
+fn mix01_eq_curve_matches_measured_response_within_0_5db() {
+    use crate::mixer::{BiquadStereo, EqBandType};
+    let sr = 48_000.0_f32;
+    let mut eq = BiquadStereo::new(EqBandType::Peak, 1000.0, 6.0, 1.4, sr);
+    for &probe in &[200.0_f32, 1000.0, 2500.0, 6000.0] {
+        let mut out = vec![0.0_f32; 4800];
+        for i in 0..4800 {
+            let x = det_sin(i as f32 * probe / sr);
+            let (yl, _) = eq.process(x, x);
+            out[i] = yl;
+        }
+        let measured_db = 20.0 * dft_mag_at(&out[1200..], sr, probe).max(1e-9).log10() as f32;
+        let predicted_db = eq.mag_db(probe, sr);
+        assert!(
+            (measured_db - predicted_db).abs() <= 0.5,
+            "MIX-01 EQ mismatch at {probe} Hz: measured={measured_db:.2} dB vs predicted={predicted_db:.2} dB"
+        );
+    }
+}
+
+#[test]
+fn mix02_and_mix03_compressor_static_curve_and_sidechain_ducking() {
+    use crate::mixer::Compressor;
+    let sr = 48_000.0_f32;
+    let mut comp = Compressor::new(sr);
+    comp.enabled = true;
+    comp.threshold_db = -20.0;
+    comp.ratio = 4.0;
+    comp.knee_db = 0.0;
+    comp.attack_ms = 0.5;
+    comp.release_ms = 50.0;
+
+    // Static curve accuracy <= 0.25 dB at -8 dBFS (12 dB over threshold -> 9 dB GR)
+    let in_amp = crate::math::db_to_lin(-8.0);
+    for _ in 0..4800 {
+        comp.process(in_amp, in_amp, 0.0, sr);
+    }
+    let expected_gr = 12.0 * (1.0 - 1.0 / 4.0); // 9.0 dB
+    assert!(
+        (comp.last_gr_db - expected_gr).abs() <= 0.25,
+        "MIX-02 static GR {:.3} dB != expected {expected_gr:.3} dB",
+        comp.last_gr_db
+    );
+
+    // MIX-03 Real Sidechain: Kick (track 0) ducks sustained Bass (track 8)
+    let mut eng = DspEngine::new(sr, 701);
+    eng.master.bypassed = true;
+    eng.strips[8].comp.enabled = true;
+    eng.strips[8].comp.sidechain_src = 0;
+    eng.strips[8].comp.threshold_db = -28.0;
+    eng.strips[8].comp.ratio = 8.0;
+    eng.strips[8].comp.attack_ms = 1.0;
+    eng.strips[8].comp.release_ms = 80.0;
+
+    eng.trigger_note(
+        8,
+        NoteTrigger {
+            midi_note: 36,
+            velocity: 110,
+            fine_tune_cents: 0.0,
+            pan: 0.0,
+            choke_group: 0,
+        },
+    );
+    // Measure bass level without kick
+    let mut no_kick_rms = 0.0_f64;
+    for _ in 0..40 {
+        eng.process_mix(128);
+        for i in 0..128 {
+            no_kick_rms += (eng.wet_l[8][i] as f64).powi(2);
+        }
+    }
+    no_kick_rms = (no_kick_rms / (40.0 * 128.0)).sqrt();
+
+    // Now fire Kick on track 0 and verify Bass ducks measurably
+    eng.trigger_note(
+        0,
+        NoteTrigger {
+            midi_note: 36,
+            velocity: 125,
+            fine_tune_cents: 0.0,
+            pan: 0.0,
+            choke_group: 0,
+        },
+    );
+    let mut with_kick_rms = 0.0_f64;
+    for _ in 0..25 {
+        eng.process_mix(128);
+        for i in 0..128 {
+            with_kick_rms += (eng.wet_l[8][i] as f64).powi(2);
+        }
+    }
+    with_kick_rms = (with_kick_rms / (25.0 * 128.0)).sqrt();
+    assert!(
+        with_kick_rms < no_kick_rms * 0.72,
+        "MIX-03 sidechain did not duck bass: no_kick={no_kick_rms:.4}, with_kick={with_kick_rms:.4}"
+    );
+}
+
+#[test]
+fn mix05_mix06_delay_450ms_and_exp05_single_pass_null_test() {
+    use crate::mixer::sync_delay_ms;
+    // MIX-05: 1/8 dotted (= 0.75 beats) at 100 BPM == 450.0 ms
+    let ms = sync_delay_ms(100.0, 0.75);
+    assert!((ms - 450.0).abs() < 1e-4, "MIX-05 1/8 dotted @ 100 BPM = {ms} ms != 450 ms");
+
+    // MIX-06 & EXP-05: Sum of 16 Wet stems minus pre-master mix <= -80 dBFS RMS!
+    let sr = 48_000.0_f32;
+    let mut eng = DspEngine::new(sr, 801);
+    eng.enable_stem_tap(true);
+    eng.strips[0].send_a = 0.15;
+    eng.strips[1].send_a = 0.35;
+    eng.strips[1].send_b = 0.20;
+    eng.strips[8].comp.enabled = true; // sidechain active during single-pass tap!
+    eng.strips[9].send_a = 0.30;
+    eng.strips[9].send_b = 0.25;
+
+    eng.trigger_note(0, NoteTrigger { midi_note: 36, velocity: 120, fine_tune_cents: 0.0, pan: 0.0, choke_group: 0 });
+    eng.trigger_note(1, NoteTrigger { midi_note: 38, velocity: 115, fine_tune_cents: 0.0, pan: 0.0, choke_group: 0 });
+    eng.trigger_note(8, NoteTrigger { midi_note: 38, velocity: 105, fine_tune_cents: 0.0, pan: 0.0, choke_group: 0 });
+    eng.trigger_note(9, NoteTrigger { midi_note: 60, velocity: 100, fine_tune_cents: 0.0, pan: -0.2, choke_group: 0 });
+
+    let mut diff_sq = 0.0_f64;
+    let blocks = 120;
+    for _ in 0..blocks {
+        eng.process_mix(128);
+        for i in 0..128 {
+            let mut sum_l = 0.0_f32;
+            let mut sum_r = 0.0_f32;
+            for t in 0..16 {
+                sum_l += eng.wet_l[t][i];
+                sum_r += eng.wet_r[t][i];
+            }
+            let dl = (sum_l - eng.pre_l[i]) as f64;
+            let dr = (sum_r - eng.pre_r[i]) as f64;
+            diff_sq += 0.5 * (dl * dl + dr * dr);
+        }
+    }
+    let diff_rms = (diff_sq / (blocks * 128) as f64).sqrt();
+    let diff_db = 20.0 * diff_rms.max(1e-12).log10();
+    assert!(
+        diff_db <= -80.0,
+        "EXP-05 / MIX-06 null test residual {diff_db:.2} dBFS > -80 dBFS"
+    );
+}
+
+#[test]
+fn mst01_mst02_true_peak_limiter_and_bs1770_calibration() {
+    use crate::master::{measure_bs1770, TruePeakLimiter};
+    let sr = 48_000.0_f32;
+
+    // MST-02: 1 kHz stereo sine at -23 dBFS RMS (or peak? Wait: ITU-R BS.1770 calibration tone:
+    // 1 kHz stereo sine at -23 dBFS RMS => peak amplitude = sqrt(2) * 10^(-23/20) -> Wait:
+    // For stereo identical 1 kHz sine with peak A = 10^(-23/20), per-channel mean square = A^2 / 2,
+    // stereo sum = A^2, K-weight at 1 kHz = +0.691 dB, so LUFS = -0.691 + 10*log10(A^2) + 0.691 = 20*log10(A) = -23.00 LUFS!
+    let amp = 10.0_f32.powf(-23.0 / 20.0);
+    let len = 96_000; // 2 seconds
+    let mut l = vec![0.0_f32; len];
+    let mut r = vec![0.0_f32; len];
+    for i in 0..len {
+        let s = det_sin(i as f32 * 1000.0 / sr) * amp;
+        l[i] = s;
+        r[i] = s;
+    }
+    let (lufs, _, _) = measure_bs1770(&l, &r, sr);
+    assert!(
+        (lufs - (-23.0)).abs() <= 0.1,
+        "MST-02 1 kHz -23 dBFS calibration failed: got {lufs:.3} LUFS"
+    );
+
+    // MST-01: True-peak limiter holds ceiling <= -1.0 dBTP even on hot +6 dB inter-sample transients
+    let mut lim = TruePeakLimiter::new(sr);
+    lim.ceiling_dbtp = -1.0;
+    lim.makeup_db = 6.0;
+    let mut out_l = vec![0.0_f32; 24_000];
+    let mut out_r = vec![0.0_f32; 24_000];
+    for i in 0..24_000 {
+        let s = det_sin(i as f32 * 997.0 / sr) * 0.95;
+        let (yl, yr) = lim.process(s, s);
+        out_l[i] = yl;
+        out_r[i] = yr;
+    }
+    let (_, tp_dbtp, _) = measure_bs1770(&out_l[1000..], &out_r[1000..], sr);
+    assert!(
+        tp_dbtp <= -0.95,
+        "MST-01 limiter breached -1.0 dBTP ceiling: got {tp_dbtp:.2} dBTP"
+    );
+}
+
+#[test]
+fn m3_live_vs_hq_parity_within_0_3lu() {
+    use crate::master::measure_bs1770;
+    let sr = 48_000.0_f32;
+
+    let render_mode = |hq: bool| {
+        let mut eng = DspEngine::new(sr, 999);
+        eng.set_quality(if hq { QualityMode::Hq } else { QualityMode::Live });
+        eng.master.set_mode(crate::master::MasterMode::LoudDemo);
+        eng.trigger_note(0, NoteTrigger { midi_note: 36, velocity: 115, fine_tune_cents: 0.0, pan: 0.0, choke_group: 0 });
+        eng.trigger_note(8, NoteTrigger { midi_note: 38, velocity: 105, fine_tune_cents: 0.0, pan: 0.0, choke_group: 0 });
+        eng.trigger_note(9, NoteTrigger { midi_note: 60, velocity: 100, fine_tune_cents: 0.0, pan: 0.0, choke_group: 0 });
+        let mut l = Vec::with_capacity(48_000);
+        let mut r = Vec::with_capacity(48_000);
+        for _ in 0..375 {
+            eng.process_mix(128);
+            l.extend_from_slice(&eng.out_l[..128]);
+            r.extend_from_slice(&eng.out_r[..128]);
+        }
+        measure_bs1770(&l, &r, sr).0
+    };
+
+    let lufs_live = render_mode(false);
+    let lufs_hq = render_mode(true);
+    assert!(
+        (lufs_live - lufs_hq).abs() <= 0.3,
+        "M3 LIVE ({lufs_live:.2}) vs HQ ({lufs_hq:.2}) loudness diff > 0.3 LU"
+    );
+}
