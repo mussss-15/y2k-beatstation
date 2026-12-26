@@ -27,8 +27,9 @@ test.describe('M0 Spikes Verification (M0-02, M0-03)', () => {
 
     await page.goto('./');
     // User gesture click to ensure AudioContext is unlocked even in WebKit
-    await page.getByRole('button').click();
-    await page.getByRole('button').click();
+    const playBtn = page.getByRole('button', { name: /WASM|STOP/ });
+    await playBtn.click();
+    await playBtn.click();
 
     const browserRes = await page.evaluate(async () => {
       const api = (

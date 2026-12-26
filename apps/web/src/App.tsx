@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hashStereoPcmF32 } from '@y2k/audio-engine';
 import { KATI_TOKENS, LUKCHUP_TOKENS } from '@y2k/ui-kit';
+import { SoundLab } from './SoundLab.js';
 
 interface SpikeAResult {
   workletHash: string;
@@ -29,6 +30,7 @@ declare global {
 export function App() {
   const [playing, setPlaying] = useState(false);
   const [peak, setPeak] = useState(0);
+  const [scopeSamples, setScopeSamples] = useState<number[]>([]);
   const [status, setStatus] = useState('พร้อมทดสอบ WASM DSP Core');
   const [spikeAResult, setSpikeAResult] = useState<SpikeAResult | null>(null);
   const [spikeBResult, setSpikeBResult] = useState<SpikeBResult | null>(null);
@@ -91,9 +93,10 @@ export function App() {
     });
 
     node.port.addEventListener('message', (ev: MessageEvent) => {
-      const data = ev.data as { type?: string; peak?: number };
-      if (data.type === 'meter' && typeof data.peak === 'number') {
-        setPeak(data.peak);
+      const data = ev.data as { type?: string; peak?: number; scope?: number[] };
+      if (data.type === 'meter') {
+        if (typeof data.peak === 'number') setPeak(data.peak);
+        if (Array.isArray(data.scope)) setScopeSamples(data.scope);
       }
     });
 
@@ -311,6 +314,8 @@ export function App() {
           {status} | Peak: {peak.toFixed(3)}
         </div>
       </section>
+
+      <SoundLab ensureWorklet={ensureWorklet} scopeSamples={scopeSamples} peak={peak} />
 
       {spikeAResult && (
         <pre

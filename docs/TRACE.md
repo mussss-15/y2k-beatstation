@@ -9,7 +9,7 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | GIT-03 | `.github/workflows/ci.yml`, `package.json` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
 | GIT-04 | `.github/workflows/ci.yml` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
 | GIT-05 | `apps/web/vite.config.ts`, `apps/web/public/manifest.webmanifest`, `apps/web/public/sw.js` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
-| GIT-06 | `.github/workflows/ci.yml` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | doing |
+| GIT-06 | `.github/workflows/ci.yml` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
 | ARC-01 | `crates/dsp-core/src/lib.rs`, `scripts/build-wasm.mjs` | `packages/audio-engine/src/wasm-host.test.ts` | `docs/EVIDENCE/M0.md` | pass |
 | ARC-02 | `crates/dsp-core/src/lib.rs`, `apps/web/public/worklet/dsp-processor.js`, `packages/contracts/src/abi.ts` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
 | ARC-03 | `docs/DECISIONS.md`, `crates/dsp-core/Cargo.toml` | `crates/dsp-core/src/lib.rs` | `docs/EVIDENCE/M0.md` | pass |
@@ -17,9 +17,9 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | ARC-05 | `crates/dsp-core/src/lib.rs`, `packages/music-engine/src/rng.ts`, `packages/audio-engine/src/pcm-hash.ts` | `packages/audio-engine/src/wasm-host.test.ts`, `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
 | ARC-06 | - | - | - | todo |
 | ARC-07 | - | - | - | todo |
-| ARC-08 | - | - | - | todo |
-| ARC-09 | - | - | - | todo |
-| ARC-10 | - | - | - | todo |
+| ARC-08 | `crates/dsp-core/src/math.rs`, `apps/web/public/worklet/dsp-processor.js` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
+| ARC-09 | `apps/web/public/worklet/dsp-processor.js`, `apps/web/src/App.tsx` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M1.md` | pass |
+| ARC-10 | `crates/dsp-core/src/lib.rs`, `crates/dsp-core/src/math.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
 | ARC-11 | - | - | - | todo |
 | ARC-12 | `packages/contracts/src/project.ts` | `packages/contracts/src/project.test.ts` | `docs/EVIDENCE/M0.md` | pass |
 | PERF-01 | - | - | - | todo |
@@ -41,20 +41,20 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | M0-04 | `packages/exporter/src/zip64.ts`, `packages/exporter/src/crc32.ts` | `packages/exporter/src/zip64.test.ts` | `docs/EVIDENCE/M0.md` | pass |
 | M0-05 | `docs/ARCHITECTURE.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
 | M0-06 | `scripts/trace-check.mjs`, `docs/TRACE.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
-| DSP-01 | - | - | - | todo |
-| DSP-02 | - | - | - | todo |
-| DSP-03 | - | - | - | todo |
-| DSP-04 | - | - | - | todo |
-| DSP-05 | - | - | - | todo |
-| DSP-06 | - | - | - | todo |
-| SYN-01 | - | - | - | todo |
-| SYN-02 | - | - | - | todo |
-| SYN-03 | - | - | - | todo |
-| SYN-04 | - | - | - | todo |
-| SYN-05 | - | - | - | todo |
-| SYN-06 | - | - | - | todo |
-| SYN-07 | - | - | - | todo |
-| SYN-08 | - | - | - | todo |
+| DSP-01 | `crates/dsp-core/src/osc.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
+| DSP-02 | `crates/dsp-core/src/env.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
+| DSP-03 | `crates/dsp-core/src/filter.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
+| DSP-04 | `crates/dsp-core/src/nonlinear.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
+| DSP-05 | `crates/dsp-core/src/modulation.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
+| DSP-06 | `crates/dsp-core/src/voice.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-01 | `crates/dsp-core/src/synths/ep.rs` | `crates/dsp-core/src/tests.rs`, `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-02 | `crates/dsp-core/src/synths/gfunk.rs` | `crates/dsp-core/src/tests.rs`, `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-03 | `crates/dsp-core/src/synths/pluck.rs` | `crates/dsp-core/src/tests.rs`, `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-04 | `crates/dsp-core/src/synths/strings.rs` | `crates/dsp-core/src/tests.rs`, `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-05 | `crates/dsp-core/src/synths/bass.rs` | `crates/dsp-core/src/tests.rs`, `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-06 | `crates/dsp-core/src/synths/drums.rs` | `crates/dsp-core/src/tests.rs`, `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-07 | `docs/SOUND_DESIGN.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M1.md` | pass |
+| SYN-08 | `apps/web/src/SoundLab.tsx`, `apps/web/src/App.tsx` | `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
 | SMP-01 | - | - | - | todo |
 | SMP-02 | - | - | - | todo |
 | SMP-03 | - | - | - | todo |
