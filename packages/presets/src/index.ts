@@ -1,4 +1,5 @@
 import type { GenreId } from '@y2k/contracts';
+import { DRUM_FILLS, SONG_TEMPLATES } from '@y2k/music-engine';
 
 export interface GenreMeta {
   readonly id: GenreId;
@@ -15,3 +16,9 @@ export const GENRE_CATALOG: readonly GenreMeta[] = [
   { id: 'gfunk', nameEn: 'West Coast G-Funk', nameTh: 'จี-ฟังก์ เวสต์โคสต์', defaultBpm: 94, bpmRange: [88, 98], swingRange: [56, 62] },
   { id: 'ballad', nameEn: '90s R&B Ballad', nameTh: 'บัลลาดยุค 90', defaultBpm: 88, bpmRange: [82, 96], swingRange: [50, 55] },
 ] as const;
+
+export { SONG_TEMPLATES, DRUM_FILLS };
+export * from './instruments.js';
+export * from './drum-kits.js';
+export * from './fx-presets.js';
+export * from './song-renderer.js';

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "locked": false,
+  "locked": true,
   "performance": {
     "liveRtfMax": 0.15,
     "hqRenderSpeedMin": 5.0,

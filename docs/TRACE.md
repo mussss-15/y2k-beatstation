@@ -102,13 +102,13 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | ARR-04 | `packages/music-engine/src/arrangement.ts` | `packages/music-engine/src/m4-music-engine.test.ts` | `docs/EVIDENCE/M4.md` | pass |
 | ARR-05 | `packages/music-engine/src/arrangement.ts` | `packages/music-engine/src/m4-music-engine.test.ts` | `docs/EVIDENCE/M4.md` | pass |
 | ARR-06 | `packages/music-engine/src/arrangement.ts` | `packages/music-engine/src/m4-music-engine.test.ts` | `docs/EVIDENCE/M4.md` | pass |
-| PRE-01 | - | - | - | todo |
-| PRE-02 | - | - | - | todo |
-| PRE-03 | - | - | - | todo |
-| PRE-04 | - | - | - | todo |
-| PRE-05 | - | - | - | todo |
-| PRE-06 | - | - | - | todo |
-| PRE-07 | - | - | - | todo |
+| PRE-01 | `packages/music-engine/src/templates.ts`, `packages/presets/src/index.ts`, `scripts/render-templates.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
+| PRE-02 | `packages/presets/src/instruments.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
+| PRE-03 | `packages/presets/src/drum-kits.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
+| PRE-04 | `packages/presets/src/fx-presets.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
+| PRE-05 | `packages/presets/src/instruments.ts`, `packages/presets/src/drum-kits.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
+| PRE-06 | `packages/presets/src/instruments.ts`, `packages/presets/src/drum-kits.ts`, `packages/presets/src/fx-presets.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
+| PRE-07 | `packages/presets/src/instruments.ts`, `packages/presets/src/drum-kits.ts`, `docs/SOUND_DESIGN.md` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
 | UI-01 | - | - | - | todo |
 | UI-02 | - | - | - | todo |
 | UI-03 | - | - | - | todo |

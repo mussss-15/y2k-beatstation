@@ -11,7 +11,8 @@ pub enum MasterMode {
     LoudDemo = 1,   // Genre target LUFS, ceiling -1.0 dBTP
 }
 
-/// MST-01: Lookahead True-Peak Limiter with 4x Hermite/polyphase inter-sample peak detection.
+/// MST-01: Lookahead True-Peak Limiter with 4x Hermite/polyphase inter-sample peak detection
+/// and O(1) exact sliding-window minimum via preallocated monotonic deque.
 pub struct TruePeakLimiter {
     sample_rate: f32,
     pub ceiling_dbtp: f32,
@@ -20,31 +21,55 @@ pub struct TruePeakLimiter {
     pub makeup_db: f32,
     delay_l: Vec<f32>,
     delay_r: Vec<f32>,
-    gain_ring: Vec<f32>,
+    deque_pos: Vec<u64>,
+    deque_val: Vec<f32>,
+    dq_head: usize,
+    dq_tail: usize,
+    sample_counter: u64,
     write_idx: usize,
     hist_l: [f32; 4],
     hist_r: [f32; 4],
     gain: f32,
     pub last_gr_db: f32,
+    cached_makeup_db: f32,
+    cached_makeup_lin: f32,
+    cached_ceil_db: f32,
+    cached_ceil_lin: f32,
+    cached_hard_ceil: f32,
+    cached_rel_ms: f32,
+    cached_rel_c: f32,
 }
 
 impl TruePeakLimiter {
     pub fn new(sr: f32) -> Self {
-        let max_la = ((sr * 0.008) as usize).max(64);
+        let max_la = ((sr * 0.008) as usize).max(64).next_power_of_two();
+        let ceil_db = -1.0_f32;
+        let rel_ms = 85.0_f32;
         Self {
             sample_rate: sr,
-            ceiling_dbtp: -1.0,
+            ceiling_dbtp: ceil_db,
             lookahead_ms: 3.0,
-            release_ms: 85.0,
+            release_ms: rel_ms,
             makeup_db: 0.0,
             delay_l: vec![0.0; max_la],
             delay_r: vec![0.0; max_la],
-            gain_ring: vec![1.0; max_la],
+            deque_pos: vec![0; max_la],
+            deque_val: vec![1.0; max_la],
+            dq_head: 0,
+            dq_tail: 0,
+            sample_counter: 0,
             write_idx: 0,
             hist_l: [0.0; 4],
             hist_r: [0.0; 4],
             gain: 1.0,
             last_gr_db: 0.0,
+            cached_makeup_db: 0.0,
+            cached_makeup_lin: 1.0,
+            cached_ceil_db: ceil_db,
+            cached_ceil_lin: db_to_lin(ceil_db - 0.06),
+            cached_hard_ceil: db_to_lin(ceil_db),
+            cached_rel_ms: rel_ms,
+            cached_rel_c: 1.0 - det_exp(-1.0 / (rel_ms * 0.001 * sr)),
         }
     }
 
@@ -77,9 +102,22 @@ impl TruePeakLimiter {
 
     #[inline]
     pub fn process(&mut self, in_l: f32, in_r: f32) -> (f32, f32) {
-        let makeup = db_to_lin(self.makeup_db);
-        let xl = in_l * makeup;
-        let xr = in_r * makeup;
+        if self.makeup_db != self.cached_makeup_db {
+            self.cached_makeup_db = self.makeup_db;
+            self.cached_makeup_lin = db_to_lin(self.makeup_db);
+        }
+        if self.ceiling_dbtp != self.cached_ceil_db {
+            self.cached_ceil_db = self.ceiling_dbtp;
+            self.cached_ceil_lin = db_to_lin(self.ceiling_dbtp - 0.06);
+            self.cached_hard_ceil = db_to_lin(self.ceiling_dbtp);
+        }
+        if self.release_ms != self.cached_rel_ms {
+            self.cached_rel_ms = self.release_ms;
+            self.cached_rel_c = 1.0 - det_exp(-1.0 / (self.release_ms.max(10.0) * 0.001 * self.sample_rate));
+        }
+
+        let xl = in_l * self.cached_makeup_lin;
+        let xr = in_r * self.cached_makeup_lin;
 
         self.hist_l[3] = self.hist_l[2];
         self.hist_l[2] = self.hist_l[1];
@@ -92,44 +130,56 @@ impl TruePeakLimiter {
         self.hist_r[0] = xr;
 
         let tp = Self::peak_4x(&self.hist_l).max(Self::peak_4x(&self.hist_r));
-        let ceiling_lin = db_to_lin(self.ceiling_dbtp - 0.06);
-        let target_gain = if tp > ceiling_lin {
-            ceiling_lin / tp
+        let target_gain = if tp > self.cached_ceil_lin {
+            self.cached_ceil_lin / tp
         } else {
             1.0
         };
 
-        let len = self.delay_l.len();
+        let mask = self.delay_l.len() - 1;
         let la_samps = self.latency_samples().max(1);
-        self.gain_ring[self.write_idx] = target_gain;
+        let now = self.sample_counter;
+        self.sample_counter = now + 1;
 
-        // Exact sliding-window minimum over the lookahead delay buffer guarantees zero ceiling breach
-        let mut min_g = 1.0_f32;
-        for k in 0..=la_samps {
-            let idx = (self.write_idx + len - k) % len;
-            let g = self.gain_ring[idx];
-            if g < min_g {
-                min_g = g;
+        // O(1) exact monotonic deque minimum over [now - la_samps ..= now]
+        while self.dq_tail != self.dq_head {
+            let back = self.dq_tail.wrapping_sub(1) & mask;
+            if self.deque_val[back] >= target_gain {
+                self.dq_tail = back;
+            } else {
+                break;
             }
         }
+        self.deque_pos[self.dq_tail] = now;
+        self.deque_val[self.dq_tail] = target_gain;
+        self.dq_tail = (self.dq_tail + 1) & mask;
+
+        let min_valid_pos = now.saturating_sub(la_samps as u64);
+        while self.dq_head != self.dq_tail && self.deque_pos[self.dq_head] < min_valid_pos {
+            self.dq_head = (self.dq_head + 1) & mask;
+        }
+        let min_g = self.deque_val[self.dq_head];
 
         if min_g < self.gain {
             self.gain = min_g;
         } else {
-            let rel_c = 1.0 - det_exp(-1.0 / (self.release_ms.max(10.0) * 0.001 * self.sample_rate));
-            self.gain += (min_g - self.gain) * rel_c;
+            self.gain += (min_g - self.gain) * self.cached_rel_c;
         }
 
-        let read_idx = (self.write_idx + len - la_samps) % len;
+        let read_idx = self.write_idx.wrapping_sub(la_samps) & mask;
         let dl = self.delay_l[read_idx];
         let dr = self.delay_r[read_idx];
         self.delay_l[self.write_idx] = xl;
         self.delay_r[self.write_idx] = xr;
-        self.write_idx = (self.write_idx + 1) % len;
+        self.write_idx = (self.write_idx + 1) & mask;
 
-        self.last_gr_db = (-20.0 * self.gain.max(1e-6).log10()).max(0.0);
+        self.last_gr_db = if self.gain < 0.9999 {
+            (-20.0 * self.gain.max(1e-6).log10()).max(0.0)
+        } else {
+            0.0
+        };
 
-        let hard_ceil = db_to_lin(self.ceiling_dbtp);
+        let hard_ceil = self.cached_hard_ceil;
         let out_l = (dl * self.gain).clamp(-hard_ceil, hard_ceil);
         let out_r = (dr * self.gain).clamp(-hard_ceil, hard_ceil);
         (flush_denormal(out_l), flush_denormal(out_r))

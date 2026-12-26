@@ -255,11 +255,14 @@ impl NeptunesPluckClavEngine {
         let bright = (0.25 + 0.72 * self.params.brightness * (0.4 + 0.6 * vel)).clamp(0.15, 0.98);
         v.noise.reseed(self.rng.next_u32() as u64);
         for k in 0..exc_len {
-            // Mix sine fundamental seed + shaped noise for consistent pitch lock & rich harmonics
-            let fund = det_sin(k as f32 / exc_len as f32) * 0.35;
+            // Physical saw-triangle plucked-string displacement at pick_pos + 12% organic pick noise
+            let u = k as f32 / exc_len as f32;
+            let p = self.params.pick_pos.clamp(0.08, 0.50);
+            let tri = if u < p { u / p } else { (1.0 - u) / (1.0 - p) };
+            let shaped = (tri * 2.0 - 1.0) * 0.54 + (u * 2.0 - 1.0) * 0.34;
             let n = v.noise.white();
             lp = lp + bright * (n - lp);
-            raw_exc[k] = fund + lp * 0.75;
+            raw_exc[k] = shaped + lp * 0.12;
             mean += raw_exc[k];
         }
         mean /= exc_len as f32;

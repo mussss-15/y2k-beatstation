@@ -68,7 +68,8 @@ impl StrVoice {
         let mut oscs = [BandLimitedOsc::new(0.0); SECTION_OSCS];
         let mut drifts = [AnalogDrift::new(seed, sample_rate); SECTION_OSCS];
         for i in 0..SECTION_OSCS {
-            oscs[i] = BandLimitedOsc::new(rng.next_f32());
+            let phase = ((i as f32) * 0.618_034 + rng.next_f32() * 0.04) % 1.0;
+            oscs[i] = BandLimitedOsc::new(phase);
             drifts[i] = AnalogDrift::new(seed.wrapping_add((i as u64 + 1) * 53), sample_rate);
         }
         let mut bow_bp = ZdfSvf::new(sample_rate);
@@ -174,7 +175,7 @@ impl BalladStringsPadEngine {
         v.vel = vel;
         v.pan = trig.pan;
         v.song_detune_cents = song_detune_cents;
-        v.fine_cents = trig.fine_tune_cents + self.rng.next_bipolar() * 2.0;
+        v.fine_cents = trig.fine_tune_cents + self.rng.next_bipolar() * 0.4;
 
         v.amp_env.set_params(AhdsrParams {
             attack_s: atk_s,
@@ -265,7 +266,7 @@ impl BalladStringsPadEngine {
                         WaveShape::Pulse
                     };
                     for k in 0..SECTION_OSCS {
-                        let drift_c = v.drifts[k].next(sr) * (3.5 + 3.0 * self.params.lush_pad);
+                        let drift_c = v.drifts[k].next(sr) * (0.7 + 0.8 * self.params.lush_pad);
                         let cents = v.fine_cents
                             + v.song_detune_cents
                             + DETUNE_OFFSETS[k] * spread_scale

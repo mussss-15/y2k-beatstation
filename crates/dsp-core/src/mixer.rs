@@ -509,6 +509,14 @@ pub struct ChannelStrip {
     pub send_a: f32,    // 0..1 Reverb
     pub send_b: f32,    // 0..1 Delay
     pub meter: TrackMeter,
+    cached_trim_db: f32,
+    cached_trim_lin: f32,
+    cached_fader_db: f32,
+    cached_fader_lin: f32,
+    cached_pan: f32,
+    cached_pl: f32,
+    cached_pr: f32,
+    idle_samples: u32,
 }
 
 impl ChannelStrip {
@@ -521,6 +529,7 @@ impl ChannelStrip {
         hpf_r.set(20.0, 0.7071);
         lpf_l.set(20_000.0, 0.7071);
         lpf_r.set(20_000.0, 0.7071);
+        let (pl, pr) = equal_power_pan(0.0);
 
         Self {
             phase_invert: false,
@@ -547,6 +556,14 @@ impl ChannelStrip {
             send_a: 0.0,
             send_b: 0.0,
             meter: TrackMeter::default(),
+            cached_trim_db: 0.0,
+            cached_trim_lin: 1.0,
+            cached_fader_db: 0.0,
+            cached_fader_lin: 1.0,
+            cached_pan: 0.0,
+            cached_pl: pl,
+            cached_pr: pr,
+            idle_samples: 4096,
         }
     }
 
@@ -571,8 +588,24 @@ impl ChannelStrip {
         sr: f32,
         any_solo: bool,
     ) -> (f32, f32) {
-        // 1. Phase Invert + Trim
-        let trim = db_to_lin(self.trim_db) * if self.phase_invert { -1.0 } else { 1.0 };
+        // Fast idle bypass when input is silent and no self-noise color module (Vinyl) is active
+        let has_vinyl = self.color.vinyl_amount > 1e-4
+            && self.color.order.iter().any(|&m| m == ColorModule::Vinyl);
+        if dry_l.abs().max(dry_r.abs()) > 1e-7 || has_vinyl {
+            self.idle_samples = 0;
+        } else if self.idle_samples >= 2048 {
+            self.meter.push(0.0, 0.0);
+            return (0.0, 0.0);
+        } else {
+            self.idle_samples += 1;
+        }
+
+        // 1. Phase Invert + Trim (cached linear gain)
+        if self.trim_db != self.cached_trim_db {
+            self.cached_trim_db = self.trim_db;
+            self.cached_trim_lin = db_to_lin(self.trim_db);
+        }
+        let trim = if self.phase_invert { -self.cached_trim_lin } else { self.cached_trim_lin };
         let mut l = dry_l * trim;
         let mut r = dry_r * trim;
 
@@ -605,7 +638,7 @@ impl ChannelStrip {
             r = mid - side;
         }
 
-        // 7. Fader + Pan + Mute/Solo
+        // 7. Fader + Pan + Mute/Solo (cached linear gain & equal-power pan)
         let audible = if self.mute {
             false
         } else if any_solo {
@@ -617,12 +650,19 @@ impl ChannelStrip {
             self.meter.push(0.0, 0.0);
             return (0.0, 0.0);
         }
-        let fader = db_to_lin(self.fader_db);
-        let (pl, pr) = equal_power_pan(self.pan);
-        // Center pan (0.0) has equal_power_pan = (0.7071, 0.7071); multiply by sqrt(2) so 0 dB pan=0 is unity!
-        let norm = core::f32::consts::SQRT_2 * fader;
-        l = flush_denormal(l * pl * norm);
-        r = flush_denormal(r * pr * norm);
+        if self.fader_db != self.cached_fader_db {
+            self.cached_fader_db = self.fader_db;
+            self.cached_fader_lin = db_to_lin(self.fader_db);
+        }
+        if self.pan != self.cached_pan {
+            self.cached_pan = self.pan;
+            let (pl, pr) = equal_power_pan(self.pan);
+            self.cached_pl = pl;
+            self.cached_pr = pr;
+        }
+        let norm = core::f32::consts::SQRT_2 * self.cached_fader_lin;
+        l = flush_denormal(l * self.cached_pl * norm);
+        r = flush_denormal(r * self.cached_pr * norm);
 
         self.meter.push(l, r);
         (l, r)

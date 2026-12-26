@@ -9,6 +9,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@y2k/contracts": "workspace:*"
+    "@y2k/contracts": "workspace:*",
+    "@y2k/music-engine": "workspace:*",
+    "@y2k/audio-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@y2k/analyzer": "workspace:*"
   }
 }

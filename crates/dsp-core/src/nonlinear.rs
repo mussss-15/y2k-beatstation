@@ -121,6 +121,9 @@ impl OversampledShaper {
 
     #[inline]
     pub fn process(&mut self, x: f32, drive: f32, kind: ShaperKind, quality: QualityMode) -> f32 {
+        if x.abs() < 1e-7 && self.dc_x1.abs() < 1e-7 && self.dc_y1.abs() < 1e-7 {
+            return 0.0;
+        }
         let raw = match quality {
             QualityMode::Live => {
                 let up = self.s1.upsample(x);
