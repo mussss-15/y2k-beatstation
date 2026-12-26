@@ -50,8 +50,14 @@ export function packBinaryRenderPlan(events: readonly BinaryPlanEvent[]): Uint8A
   return out;
 }
 
+export interface WasmMemoryLike {
+  readonly buffer: ArrayBufferLike;
+}
+
+export type WasmExportsLike = Record<string, unknown>;
+
 export interface RawDspExports {
-  memory: WebAssembly.Memory;
+  memory: WasmMemoryLike;
   dsp_abi_version(): number;
   dsp_create(sampleRate: number, seedLo: number, seedHi: number): number;
   dsp_destroy(ptr: number): void;
@@ -143,7 +149,7 @@ export interface RawDspExports {
   dsp_next_rand(ptr: number): number;
 }
 
-export function assertDspExports(exports: WebAssembly.Exports): RawDspExports {
+export function assertDspExports(exports: WasmExportsLike): RawDspExports {
   const required = [
     'memory',
     'dsp_abi_version',
