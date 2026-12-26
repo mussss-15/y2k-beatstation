@@ -55,17 +55,17 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | SYN-06 | `crates/dsp-core/src/synths/drums.rs` | `crates/dsp-core/src/tests.rs`, `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
 | SYN-07 | `docs/SOUND_DESIGN.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M1.md` | pass |
 | SYN-08 | `apps/web/src/SoundLab.tsx`, `apps/web/src/App.tsx` | `packages/audio-engine/src/m1-synths.test.ts` | `docs/EVIDENCE/M1.md` | pass |
-| SMP-01 | - | - | - | todo |
-| SMP-02 | - | - | - | todo |
-| SMP-03 | - | - | - | todo |
-| SMP-04 | - | - | - | todo |
-| SMP-05 | - | - | - | todo |
-| SMP-06 | - | - | - | todo |
-| SMP-07 | - | - | - | todo |
-| SMP-08 | - | - | - | todo |
-| SMP-09 | - | - | - | todo |
-| SMP-10 | - | - | - | todo |
-| SMP-11 | - | - | - | todo |
+| SMP-01 | `packages/audio-engine/src/sf2-parser.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-02 | `packages/audio-engine/src/sf2-parser.ts`, `packages/audio-engine/src/sf2-sampler.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-03 | `packages/audio-engine/src/sf2-parser.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-04 | `packages/audio-engine/src/sf2-parser.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-05 | `packages/audio-engine/src/wav-io.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-06 | `packages/audio-engine/src/user-sample-intake.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-07 | `packages/audio-engine/src/sample-chopper.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-08 | `packages/audio-engine/src/time-stretch.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-09 | `packages/audio-engine/src/vintage-sampler.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-10 | `packages/audio-engine/src/procedural-ir.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
+| SMP-11 | `crates/dsp-core/src/lib.rs`, `packages/audio-engine/src/sf2-sampler.ts` | `packages/audio-engine/src/m2-sampler.test.ts` | `docs/EVIDENCE/M2.md` | pass |
 | MIX-01 | - | - | - | todo |
 | MIX-02 | - | - | - | todo |
 | MIX-03 | - | - | - | todo |
