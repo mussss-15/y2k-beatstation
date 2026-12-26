@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "locked": false,
+  "performance": {
+    "liveRtfMax": 0.15,
+    "hqRenderSpeedMin": 5.0,
+    "exportMemoryDeltaMbMax": 350,
+    "initialJsGzipKbMax": 220,
+    "wasmBrotliKbMax": 450,
+    "lcpMobileMsMax": 2500,
+    "inpMsMax": 200,
+    "clsMax": 0.05,
+    "playLatencyDesktopMsMax": 150,
+    "playLatencyMobileMsMax": 300,
+    "songGenWorkerMsMax": 400
+  },
+  "audioQa": {
+    "maxDcOffset": 0.001,
+    "maxConsecutiveFullScaleSamples": 2,
+    "minActiveTrackRmsDbfs": -50,
+    "minPercOnsetRecall": 0.99,
+    "maxTruePeakDbtp": -0.3,
+    "maxThirdOctaveSpikeDb": 9.0,
+    "minAvgCorrelation": 0.2,
+    "minWindowCorrelation": -0.3,
+    "maxMonoCollapseLossLu": 3.0,
+    "minLowBandCorrelation120Hz": 0.9,
+    "maxOnsetTimingErrorMs": 1.0,
+    "maxPitchErrorCents": 5.0,
+    "maxNullTestRmsDbfs": -80.0,
+    "minSignificantPartials": 4,
+    "minSubPartials": 2,
+    "maxLiveHqBandDiffDb": 1.0,
+    "maxLiveHqLufsDiff": 0.3
+  },
+  "genres": {
+    "rnb": {
+      "lufsTarget": -11.0,
+      "lufsTol": 1.5,
+      "bands": {
+        "sub": [-12, -4],
+        "low": [-7, -2],
+        "mid": [-10, -4],
+        "hiMid": [-19, -9],
+        "air": [-24, -12]
+      }
+    },
+    "swag": {
+      "lufsTarget": -9.5,
+      "lufsTol": 1.5,
+      "bands": {
+        "sub": [-11, -3],
+        "low": [-7, -2],
+        "mid": [-10, -4],
+        "hiMid": [-18, -8],
+        "air": [-23, -11]
+      }
+    },
+    "gfunk": {
+      "lufsTarget": -10.0,
+      "lufsTol": 1.5,
+      "bands": {
+        "sub": [-10, -2.5],
+        "low": [-7, -2],
+        "mid": [-11, -4],
+        "hiMid": [-19, -9],
+        "air": [-24, -12]
+      }
+    },
+    "ballad": {
+      "lufsTarget": -12.5,
+      "lufsTol": 1.5,
+      "bands": {
+        "sub": [-15, -5],
+        "low": [-7, -2],
+        "mid": [-8, -3],
+        "hiMid": [-18, -8],
+        "air": [-23, -11]
+      }
+    }
+  }
+}

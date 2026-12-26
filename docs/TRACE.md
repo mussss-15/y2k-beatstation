@@ -4,24 +4,24 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 
 | REQ-ID | Files | Tests | Evidence | Status |
 |---|---|---|---|---|
-| GIT-01 | `README.md`, `LICENSE`, `.gitignore` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | doing |
-| GIT-02 | - | - | - | todo |
-| GIT-03 | - | - | - | todo |
-| GIT-04 | - | - | - | todo |
-| GIT-05 | - | - | - | todo |
-| GIT-06 | - | - | - | todo |
-| ARC-01 | - | - | - | todo |
-| ARC-02 | - | - | - | todo |
-| ARC-03 | - | - | - | todo |
-| ARC-04 | - | - | - | todo |
-| ARC-05 | - | - | - | todo |
+| GIT-01 | `README.md`, `LICENSE`, `.gitignore` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
+| GIT-02 | `.github/workflows/ci.yml` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
+| GIT-03 | `.github/workflows/ci.yml`, `package.json` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
+| GIT-04 | `.github/workflows/ci.yml` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
+| GIT-05 | `apps/web/vite.config.ts`, `apps/web/public/manifest.webmanifest`, `apps/web/public/sw.js` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
+| GIT-06 | `.github/workflows/ci.yml` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | doing |
+| ARC-01 | `crates/dsp-core/src/lib.rs`, `scripts/build-wasm.mjs` | `packages/audio-engine/src/wasm-host.test.ts` | `docs/EVIDENCE/M0.md` | pass |
+| ARC-02 | `crates/dsp-core/src/lib.rs`, `apps/web/public/worklet/dsp-processor.js`, `packages/contracts/src/abi.ts` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
+| ARC-03 | `docs/DECISIONS.md`, `crates/dsp-core/Cargo.toml` | `crates/dsp-core/src/lib.rs` | `docs/EVIDENCE/M0.md` | pass |
+| ARC-04 | `tsconfig.base.json`, `eslint.config.js` | `package.json` | `docs/EVIDENCE/M0.md` | pass |
+| ARC-05 | `crates/dsp-core/src/lib.rs`, `packages/music-engine/src/rng.ts`, `packages/audio-engine/src/pcm-hash.ts` | `packages/audio-engine/src/wasm-host.test.ts`, `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
 | ARC-06 | - | - | - | todo |
 | ARC-07 | - | - | - | todo |
 | ARC-08 | - | - | - | todo |
 | ARC-09 | - | - | - | todo |
 | ARC-10 | - | - | - | todo |
 | ARC-11 | - | - | - | todo |
-| ARC-12 | - | - | - | todo |
+| ARC-12 | `packages/contracts/src/project.ts` | `packages/contracts/src/project.test.ts` | `docs/EVIDENCE/M0.md` | pass |
 | PERF-01 | - | - | - | todo |
 | PERF-02 | - | - | - | todo |
 | PERF-03 | - | - | - | todo |
@@ -35,12 +35,12 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | PERF-11 | - | - | - | todo |
 | PERF-12 | - | - | - | todo |
 | PERF-13 | - | - | - | todo |
-| M0-01 | - | - | - | todo |
-| M0-02 | - | - | - | todo |
-| M0-03 | - | - | - | todo |
-| M0-04 | - | - | - | todo |
-| M0-05 | - | - | - | todo |
-| M0-06 | - | - | - | todo |
+| M0-01 | `package.json`, `pnpm-workspace.yaml`, `.github/workflows/ci.yml`, `.size-limit.json`, `.agents/environment.json` | `scripts/trace-check.mjs`, `scripts/qa-nostub.mjs` | `docs/EVIDENCE/M0.md` | pass |
+| M0-02 | `crates/dsp-core/src/lib.rs`, `apps/web/public/worklet/dsp-processor.js`, `apps/web/src/workers/spike-worker.ts` | `qa/e2e/m0-spikes.spec.ts`, `packages/audio-engine/src/wasm-host.test.ts` | `docs/EVIDENCE/M0.md` | pass |
+| M0-03 | `apps/web/src/workers/spike-worker.ts`, `apps/web/src/App.tsx` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
+| M0-04 | `packages/exporter/src/zip64.ts`, `packages/exporter/src/crc32.ts` | `packages/exporter/src/zip64.test.ts` | `docs/EVIDENCE/M0.md` | pass |
+| M0-05 | `docs/ARCHITECTURE.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
+| M0-06 | `scripts/trace-check.mjs`, `docs/TRACE.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M0.md` | pass |
 | DSP-01 | - | - | - | todo |
 | DSP-02 | - | - | - | todo |
 | DSP-03 | - | - | - | todo |
