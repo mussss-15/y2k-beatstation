@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Rust / Cargo
+/target/
+crates/*/target/
+**/*.rs.bk
+
+# Generated WASM artifacts (built by pipeline; tracked outputs only where explicit)
+qa/artifacts/
+qa/output/
+playwright-report/
+test-results/
+coverage/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Editor & OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
