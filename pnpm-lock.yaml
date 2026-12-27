@@ -300,9 +300,21 @@ importers:
 
   packages/exporter:
     dependencies:
+      '@y2k/analyzer':
+        specifier: workspace:*
+        version: link:../analyzer
+      '@y2k/audio-engine':
+        specifier: workspace:*
+        version: link:../audio-engine
       '@y2k/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@y2k/music-engine':
+        specifier: workspace:*
+        version: link:../music-engine
+      '@y2k/presets':
+        specifier: workspace:*
+        version: link:../presets
 
   packages/music-engine:
     dependencies:

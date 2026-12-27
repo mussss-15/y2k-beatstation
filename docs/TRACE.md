@@ -148,27 +148,27 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | PRJ-03 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
 | PRJ-04 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
 | ANA-01 | `apps/web/src/workers/analyzer-worker.ts`, `apps/web/src/views/ListenView.tsx` | `qa/e2e/m8-analyzer.spec.ts` | `docs/EVIDENCE/M8.md` | pass |
-| ANA-02 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
-| ANA-03 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
-| ANA-04 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
-| ANA-05 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts` | `docs/EVIDENCE/M8.md` | pass |
-| ANA-06 | `packages/analyzer/src/reference-analyzer.ts`, `scripts/bench-analyzer-60.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
-| ANA-07 | `packages/analyzer/src/reference-analyzer.ts`, `apps/web/src/views/ListenView.tsx` | `packages/analyzer/src/m8-analyzer.test.ts`, `qa/e2e/m8-analyzer.spec.ts` | `docs/EVIDENCE/M8.md` | pass |
-| EXP-01 | - | - | - | todo |
-| EXP-02 | - | - | - | todo |
-| EXP-03 | - | - | - | todo |
-| EXP-04 | - | - | - | todo |
-| EXP-05 | - | - | - | todo |
-| EXP-06 | - | - | - | todo |
-| EXP-07 | - | - | - | todo |
-| EXP-08 | - | - | - | todo |
-| MID-01 | - | - | - | todo |
-| MID-02 | - | - | - | todo |
-| MID-03 | - | - | - | todo |
-| MID-04 | - | - | - | todo |
-| SHT-01 | - | - | - | todo |
-| SHT-02 | - | - | - | todo |
-| SHT-03 | - | - | - | todo |
+| ANA-02 | `packages/analyzer/src/reference-analyzer.ts` | `packages/presets/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-03 | `packages/analyzer/src/reference-analyzer.ts` | `packages/presets/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-04 | `packages/analyzer/src/reference-analyzer.ts` | `packages/presets/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-05 | `packages/analyzer/src/reference-analyzer.ts` | `packages/presets/src/m8-analyzer.test.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-06 | `packages/analyzer/src/reference-analyzer.ts`, `scripts/bench-analyzer-60.ts` | `packages/presets/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-07 | `packages/analyzer/src/reference-analyzer.ts`, `apps/web/src/views/ListenView.tsx` | `packages/presets/src/m8-analyzer.test.ts`, `qa/e2e/m8-analyzer.spec.ts` | `docs/EVIDENCE/M8.md` | pass |
+| EXP-01 | `packages/exporter/src/export-pipeline.ts`, `apps/web/src/components/ExportSheet.tsx` | `packages/exporter/src/m9-exporter.test.ts`, `qa/e2e/m9-export.spec.ts` | `docs/EVIDENCE/M9.md` | pass |
+| EXP-02 | `packages/exporter/src/export-pipeline.ts`, `apps/web/src/workers/export-worker.ts`, `packages/exporter/src/zip64.ts` | `packages/exporter/src/m9-exporter.test.ts`, `qa/e2e/m9-export.spec.ts` | `docs/EVIDENCE/M9.md` | pass |
+| EXP-03 | `packages/exporter/src/export-pipeline.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| EXP-04 | `packages/exporter/src/export-pipeline.ts`, `crates/dsp-core/src/mixer.rs` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| EXP-05 | `packages/exporter/src/export-pipeline.ts`, `crates/dsp-core/src/mixer.rs` | `packages/exporter/src/m9-exporter.test.ts`, `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M9.md` | pass |
+| EXP-06 | `packages/exporter/src/export-pipeline.ts`, `packages/exporter/src/production-sheet.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| EXP-07 | `packages/exporter/src/resampler.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| EXP-08 | `packages/exporter/src/resampler.ts`, `packages/exporter/src/export-pipeline.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| MID-01 | `packages/exporter/src/smf.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| MID-02 | `packages/exporter/src/smf.ts`, `packages/exporter/src/production-sheet.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| MID-03 | `packages/exporter/src/smf.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| MID-04 | `packages/exporter/src/smf.ts`, `packages/exporter/src/export-pipeline.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| SHT-01 | `packages/exporter/src/production-sheet.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| SHT-02 | `packages/exporter/src/production-sheet.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
+| SHT-03 | `packages/exporter/src/production-sheet.ts`, `apps/web/src/components/ExportSheet.tsx` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
 | QA-01 | - | - | - | todo |
 | QA-02 | - | - | - | todo |
 | QA-03 | - | - | - | todo |

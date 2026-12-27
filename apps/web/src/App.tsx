@@ -9,7 +9,6 @@ import {
   type SongTemplateSpec,
 } from '@y2k/music-engine';
 import {
-  BottomSheet,
   Button,
   IconArrange,
   IconBeat,
@@ -28,15 +27,11 @@ import {
 } from '@y2k/ui-kit';
 import { liveAudioEngine, type LiveMeterSnapshot } from './audio/live-engine.js';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette.js';
+import { ExportSheet } from './components/ExportSheet.js';
 import { SoundLab } from './SoundLab.js';
 import {
   decodeProjectShareFragment,
-  encodeProjectShareFragment,
-  exportProjectJson,
-  exportProjectPack,
   HistoryStore,
-  importProjectJson,
-  importProjectPack,
   projectDb,
   type ProjectSummary,
   type StoredSnapshot,
@@ -197,7 +192,6 @@ export function App() {
   const [userSamples, setUserSamples] = useState<UserSampleAsset[]>([]);
   const [savedProjects, setSavedProjects] = useState<ProjectSummary[]>([]);
   const [snapshots, setSnapshots] = useState<StoredSnapshot[]>([]);
-  const [snapshotName, setSnapshotName] = useState('');
   const [autosaveStatus, setAutosaveStatus] = useState<string>('บันทึกอัตโนมัติพร้อม');
   const [seedEntries, setSeedEntries] = useState<readonly SeedHistoryEntry[]>([]);
 
@@ -938,125 +932,21 @@ export function App() {
         ))}
       </nav>
 
-      {/* PRJ-02 / PRJ-03 / PRJ-04: Project Backup, Snapshots, Import/Export & Share Link Sheet */}
-      <BottomSheet open={exportSheetOpen} title="ส่งออก สำรอง และ Snapshot โปรเจกต์" onClose={() => setExportSheetOpen(false)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-700)' }}>
-            แนะนำให้ส่งออกไฟล์สำรองโปรเจกต์เก็บไว้เป็นระยะ เผื่อเบราว์เซอร์ล้างข้อมูลเครื่อง ({autosaveStatus})
-          </p>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <Button
-              color="chayen"
-              onClick={() => {
-                const blob = new Blob([exportProjectJson(project)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${project.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.y2kproj.json`;
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-            >
-              ส่งออก .y2kproj.json
-            </Button>
-            <Button
-              color="mint"
-              onClick={() => {
-                void exportProjectPack(project, userSamples).then((zipBytes) => {
-                  const blob = new Blob([new Uint8Array(zipBytes)], { type: 'application/zip' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `${project.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.y2kpack`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                });
-              }}
-            >
-              ส่งออก .y2kpack (ZIP รวม sample)
-            </Button>
-            <Button
-              color="anchan"
-              onClick={() => {
-                void encodeProjectShareFragment(project, userSamples.length > 0)
-                  .then((frag) => {
-                    const shareUrl = `${window.location.origin}${window.location.pathname}${frag}`;
-                    if (navigator.clipboard) {
-                      void navigator.clipboard.writeText(shareUrl);
-                    }
-                    setStatusNote(`สร้างลิงก์แชร์แล้ว (${frag.length} ตัวอักษร)`);
-                    setExportSheetOpen(false);
-                  })
-                  .catch((err: unknown) => {
-                    setStatusNote(err instanceof Error ? err.message : 'ไม่สามารถสร้างลิงก์แชร์ได้');
-                  });
-              }}
-            >
-              คัดลอกลิงก์แชร์ (#share)
-            </Button>
-          </div>
-
-          <label style={{ fontSize: 13 }}>
-            นำเข้าไฟล์ .y2kproj.json หรือ .y2kpack{' '}
-            <input
-              type="file"
-              accept=".json,.y2kpack,.zip"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                if (f.name.endsWith('.y2kpack') || f.name.endsWith('.zip')) {
-                  void f.arrayBuffer().then((ab) => {
-                    const unpacked = importProjectPack(new Uint8Array(ab));
-                    setUserSamples(unpacked.samples);
-                    void openProjectFresh(unpacked.project, false);
-                    setExportSheetOpen(false);
-                  });
-                } else {
-                  void f.text().then((txt) => {
-                    const loaded = importProjectJson(txt);
-                    void openProjectFresh(loaded, false);
-                    setExportSheetOpen(false);
-                  });
-                }
-              }}
-            />
-          </label>
-
-          {/* Named Snapshots (PRJ-02) */}
-          <div className="yk-band" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <strong style={{ fontSize: 14 }}>Snapshot มีชื่อ ({snapshots.length})</strong>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input
-                type="text"
-                placeholder="เช่น เวอร์ชันก่อนเปลี่ยนฮุค"
-                value={snapshotName}
-                onChange={(e) => setSnapshotName(e.target.value)}
-                style={{ flex: 1 }}
-              />
-              <Button
-                color="bua"
-                onClick={() => {
-                  void projectDb.saveSnapshot(project, snapshotName).then(async () => {
-                    setSnapshotName('');
-                    setSnapshots(await projectDb.listSnapshots(project.id));
-                  });
-                }}
-              >
-                บันทึก Snapshot
-              </Button>
-            </div>
-            {snapshots.map((sn) => (
-              <div key={sn.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                <span style={{ fontSize: 12 }}>{sn.name}</span>
-                <Button onClick={() => commitProjectEdit(sn.project, `restore_${sn.name}`)} style={{ fontSize: 12 }}>
-                  กู้คืน
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </BottomSheet>
+      <ExportSheet
+        open={exportSheetOpen}
+        project={project}
+        userSamples={userSamples}
+        snapshots={snapshots}
+        autosaveStatus={autosaveStatus}
+        onClose={() => setExportSheetOpen(false)}
+        onImportProject={(loaded, samples) => {
+          if (samples) setUserSamples(samples);
+          void openProjectFresh(loaded, false);
+        }}
+        onRestoreSnapshot={(snapProj, name) => commitProjectEdit(snapProj, `restore_${name}`)}
+        onSnapshotsUpdated={setSnapshots}
+        onStatusMessage={setStatusNote}
+      />
 
       <CommandPalette open={paletteOpen} commands={paletteCommands} onClose={() => setPaletteOpen(false)} />
     </div>

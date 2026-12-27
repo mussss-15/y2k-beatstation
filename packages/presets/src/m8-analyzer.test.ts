@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { analyzeReferenceAudio, buildDnaTransferFromAnalysis } from '@y2k/analyzer';
 import { DspWasmInstance } from '@y2k/audio-engine';
 import type { GenreId } from '@y2k/contracts';
 import { generateVerifiedSong } from '@y2k/music-engine';
-import { renderProjectStereo } from '@y2k/presets';
-import { analyzeReferenceAudio, buildDnaTransferFromAnalysis } from './reference-analyzer.js';
+import { renderProjectStereo } from './index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const wasmBytes = fs.readFileSync(path.join(root, 'packages/audio-engine/wasm/dsp_core.wasm'));
