@@ -268,6 +268,7 @@ impl DspEngine {
             self.dry_r[t][..n].fill(0.0);
         }
 
+        let mut had_synth = [false; NUM_TRACKS];
         let mut offset = 0usize;
         while offset < n {
             // Dispatch any sequencer events scheduled at current sample_pos
@@ -317,6 +318,7 @@ impl DspEngine {
 
             for t in 0..NUM_TRACKS {
                 if self.tracks[t].is_active() {
+                    had_synth[t] = true;
                     self.tracks[t].process_block(
                         &self.tables,
                         &mut self.dry_l[t][offset..offset + step],
@@ -338,61 +340,76 @@ impl DspEngine {
             }
         }
 
-        // 2. Run locked Channel Strips + Sidechain + Linear Sends + Master
-        for i in 0..n {
-            // Capture pre-strip mono key signals for sidechain routing (e.g. Track 0 Kick)
-            let mut key_mono = [0.0_f32; NUM_TRACKS];
-            for t in 0..NUM_TRACKS {
-                key_mono[t] = 0.5 * (self.dry_l[t][i] + self.dry_r[t][i]);
-            }
+        // 2. Run locked Channel Strips (block-oriented per track) + Sidechain + Linear Sends + Master
+        self.pre_l[..n].fill(0.0);
+        self.pre_r[..n].fill(0.0);
+        let mut sa_in_l = [0.0_f32; MAX_BLOCK_FRAMES];
+        let mut sa_in_r = [0.0_f32; MAX_BLOCK_FRAMES];
+        let mut sb_in_l = [0.0_f32; MAX_BLOCK_FRAMES];
+        let mut sb_in_r = [0.0_f32; MAX_BLOCK_FRAMES];
+        let tap_active = self.stem_tap_enabled && self.stem_send_a.len() == NUM_TRACKS;
 
-            let mut sum_l = 0.0_f32;
-            let mut sum_r = 0.0_f32;
-            let mut sa_in_l = 0.0_f32;
-            let mut sa_in_r = 0.0_f32;
-            let mut sb_in_l = 0.0_f32;
-            let mut sb_in_r = 0.0_f32;
+        for t in 0..NUM_TRACKS {
+            let sc_src = self.strips[t].comp.sidechain_src;
+            let sc_slice = if sc_src >= 0 && (sc_src as usize) < NUM_TRACKS && had_synth[sc_src as usize] {
+                let s = sc_src as usize;
+                Some((&self.dry_l[s][..n], &self.dry_r[s][..n]))
+            } else {
+                None
+            };
+            let active_out = self.strips[t].process_block(
+                &self.dry_l[t][..n],
+                &self.dry_r[t][..n],
+                sc_slice,
+                &mut self.wet_l[t][..n],
+                &mut self.wet_r[t][..n],
+                sr,
+                any_solo,
+                had_synth[t],
+            );
 
-            for t in 0..NUM_TRACKS {
-                let sc_src = self.strips[t].comp.sidechain_src;
-                let sc_sig = if sc_src >= 0 && (sc_src as usize) < NUM_TRACKS {
-                    key_mono[sc_src as usize]
-                } else {
-                    0.0
-                };
-                let (wl, wr) = self.strips[t].process_sample(
-                    self.dry_l[t][i],
-                    self.dry_r[t][i],
-                    sc_sig,
-                    sr,
-                    any_solo,
-                );
-
-                let sa = self.strips[t].send_a.clamp(0.0, 1.0);
-                let sb = self.strips[t].send_b.clamp(0.0, 1.0);
-                sa_in_l += wl * sa;
-                sa_in_r += wr * sa;
-                sb_in_l += wl * sb;
-                sb_in_r += wr * sb;
-                sum_l += wl;
-                sum_r += wr;
-
-                if self.stem_tap_enabled && self.stem_send_a.len() == NUM_TRACKS {
-                    let (ra_l, ra_r) = self.stem_send_a[t].process(wl * sa, wr * sa);
-                    let (rb_l, rb_r) = self.stem_send_b[t].process(wl * sb, wr * sb);
-                    self.wet_l[t][i] = wl + ra_l + rb_l;
-                    self.wet_r[t][i] = wr + ra_r + rb_r;
-                } else {
-                    self.wet_l[t][i] = wl;
-                    self.wet_r[t][i] = wr;
+            let sa = self.strips[t].send_a.clamp(0.0, 1.0);
+            let sb = self.strips[t].send_b.clamp(0.0, 1.0);
+            if active_out {
+                let wl_buf = &self.wet_l[t];
+                let wr_buf = &self.wet_r[t];
+                for i in 0..n {
+                    self.pre_l[i] += wl_buf[i];
+                    self.pre_r[i] += wr_buf[i];
+                }
+                if sa > 1e-6 {
+                    for i in 0..n {
+                        sa_in_l[i] += wl_buf[i] * sa;
+                        sa_in_r[i] += wr_buf[i] * sa;
+                    }
+                }
+                if sb > 1e-6 {
+                    for i in 0..n {
+                        sb_in_l[i] += wl_buf[i] * sb;
+                        sb_in_r[i] += wr_buf[i] * sb;
+                    }
                 }
             }
+            if tap_active {
+                let wl_buf = &mut self.wet_l[t];
+                let wr_buf = &mut self.wet_r[t];
+                for i in 0..n {
+                    let wl = wl_buf[i];
+                    let wr = wr_buf[i];
+                    let (ra_l, ra_r) = self.stem_send_a[t].process(wl * sa, wr * sa);
+                    let (rb_l, rb_r) = self.stem_send_b[t].process(wl * sb, wr * sb);
+                    wl_buf[i] = wl + ra_l + rb_l;
+                    wr_buf[i] = wr + ra_r + rb_r;
+                }
+            }
+        }
 
-            let (rev_l, rev_r) = self.send_a.process(sa_in_l, sa_in_r);
-            let (del_l, del_r) = self.send_b.process(sb_in_l, sb_in_r);
+        for i in 0..n {
+            let (rev_l, rev_r) = self.send_a.process(sa_in_l[i], sa_in_r[i]);
+            let (del_l, del_r) = self.send_b.process(sb_in_l[i], sb_in_r[i]);
 
-            let pre_l = flush_denormal(sum_l + rev_l + del_l);
-            let pre_r = flush_denormal(sum_r + rev_r + del_r);
+            let pre_l = flush_denormal(self.pre_l[i] + rev_l + del_l);
+            let pre_r = flush_denormal(self.pre_r[i] + rev_r + del_r);
             self.pre_l[i] = pre_l;
             self.pre_r[i] = pre_r;
 

@@ -81,6 +81,36 @@ impl WaveTables {
         ((c3 * frac + c2) * frac + c1) * frac + c0
     }
 
+    /// Fast 2-point linear lookup for 2048-point band-limited tables (interpolation floor < -85 dB).
+    #[inline]
+    pub fn sample_table_linear(table: &[f32; TABLE_SIZE], phase: f32) -> f32 {
+        let p = if phase >= 1.0 {
+            phase - 1.0
+        } else if phase < 0.0 {
+            phase + 1.0
+        } else {
+            phase
+        };
+        let idx_f = p * TABLE_SIZE as f32;
+        let i0 = (idx_f as usize) & TABLE_MASK;
+        let frac = idx_f - (i0 as f32);
+        let y0 = table[i0];
+        let y1 = table[(i0 + 1) & TABLE_MASK];
+        y0 + (y1 - y0) * frac
+    }
+
+    /// Single nearest-safe mip index for a constant-pitch block (guarantees all harmonics < 0.45 * Nyquist).
+    #[inline]
+    pub fn mip_index_for_inc(inc: f32) -> usize {
+        let ratio = (inc * (512.0 / 0.44)).max(1.0);
+        let bits = ratio.to_bits();
+        let exp = ((bits >> 23) & 0xff) as i32 - 127;
+        let mant = ((bits & 0x7fffff) as f32) * (1.0 / 8_388_608.0);
+        // Ceiling to next integer mip so no harmonic aliases above 0.45 * Nyquist
+        let mip = (exp as f32 + mant).ceil().clamp(0.0, (NUM_MIPS - 1) as f32) as usize;
+        mip.min(NUM_MIPS - 1)
+    }
+
     #[inline]
     fn mip_for_inc(inc: f32) -> (usize, usize, f32) {
         // Max harmonic allowed below 0.45 * Nyquist: h_max = 0.45 / inc

@@ -259,7 +259,7 @@ impl GFunkLeadEngine {
 
             let base_cents = self.current_fine_cents + self.song_detune_cents + vib_cents;
             let f1 = midi_to_hz(note, base_cents - self.params.detune_cents * 0.5);
-            let f2 = midi_to_hz(note, base_cents + self.params.detune_cents * 0.5);
+            let f2 = f1 * det_exp2(self.params.detune_cents * (1.0 / 1200.0));
             let f_sub = f1 * 0.5;
 
             let mut sig = 0.0_f32;
@@ -272,7 +272,9 @@ impl GFunkLeadEngine {
 
             // Airy flute breath noise layer (also active in Talky/AiryFlute)
             if use_drive_formant && self.params.mode == GFunkMode::AiryFlute {
-                self.breath_bp.set((f1 * 2.2).clamp(1200.0, 5200.0), 1.8);
+                if (i & 15) == 0 {
+                    self.breath_bp.set((f1 * 2.2).clamp(1200.0, 5200.0), 1.8);
+                }
                 let breath = self.breath_bp.process(self.noise.pink(), SvfMode::Bandpass);
                 sig += breath * (0.14 + 0.28 * self.params.formant_mix);
             }

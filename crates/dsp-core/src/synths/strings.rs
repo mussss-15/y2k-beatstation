@@ -7,7 +7,7 @@ use crate::env::{Ahdsr, AhdsrParams};
 use crate::filter::{FormantBank, SvfMode, ZdfSvf};
 use crate::math::{det_exp2, det_sin, flush_denormal, midi_to_hz, Pcg32};
 use crate::modulation::AnalogDrift;
-use crate::osc::{BandLimitedOsc, NoiseGen, WaveShape, WaveTables};
+use crate::osc::{BandLimitedOsc, NoiseGen, WaveTables};
 use crate::voice::{equal_power_pan, NoteTrigger};
 
 const MAX_STR_VOICES: usize = 8;
@@ -246,27 +246,38 @@ impl BalladStringsPadEngine {
         let slow_hz = 0.45 + self.params.chorus_speed * 0.35; // ~0.6 Hz
         let fast_hz = 4.8 + self.params.chorus_speed * 2.4;   // ~6.0 Hz
 
-        // Precompute per-voice base_hz and equal-power pan once per block (zero powf/sin/cos in sample loop!)
-        let mut voice_base_hz = [0.0_f32; MAX_STR_VOICES];
-        let mut voice_pan_l = [0.7071_f32; MAX_STR_VOICES];
-        let mut voice_pan_r = [0.7071_f32; MAX_STR_VOICES];
-        for (vi, v) in self.voices.iter().enumerate() {
-            if v.active {
-                voice_base_hz[vi] = midi_to_hz(v.base_note, v.fine_cents + v.song_detune_cents);
-                let (pl, pr) = equal_power_pan(v.pan);
-                voice_pan_l[vi] = pl;
-                voice_pan_r[vi] = pr;
-            }
-        }
+        // Precompute per-voice block constants (base_hz, pan, drift-modulated increments, mip tables)
         let drift_scale = 0.7 + 0.8 * self.params.lush_pad;
-        let shape_alt = if self.params.lush_pad > 0.5 {
-            WaveShape::Tri
-        } else {
-            WaveShape::Pulse
-        };
+        let use_tri_alt = self.params.lush_pad > 0.5;
         let use_all_saw = self.params.lush_pad < 0.35;
         // ln(2) / 1200 for exact linear cent drift multiplier (error < 0.0002 cents for |drift| <= 3c)
         const CENTS_TO_RATIO_SLOPE: f32 = 0.00057762265;
+        const INV_SECTIONS: f32 = 1.0 / SECTION_OSCS as f32;
+        const PW: f32 = 0.32;
+        const PW_DC: f32 = 2.0 * PW - 1.0;
+
+        let mut voice_incs = [[0.0_f32; SECTION_OSCS]; MAX_STR_VOICES];
+        let mut voice_mip = [0usize; MAX_STR_VOICES];
+        let mut voice_pan_l = [0.7071_f32; MAX_STR_VOICES];
+        let mut voice_pan_r = [0.7071_f32; MAX_STR_VOICES];
+        let mut voice_gain = [0.0_f32; MAX_STR_VOICES];
+        for (vi, v) in self.voices.iter_mut().enumerate() {
+            if v.active {
+                let base_inc = midi_to_hz(v.base_note, v.fine_cents + v.song_detune_cents) * inv_sr;
+                voice_mip[vi] = WaveTables::mip_index_for_inc(base_inc * osc_mults[SECTION_OSCS - 1]);
+                for k in 0..SECTION_OSCS {
+                    // Analog drift changes at ~0.5 Hz; sampling once per block (~2.6 ms) is audibly identical
+                    let drift_c = v.drifts[k].next(sr / n.max(1) as f32) * drift_scale;
+                    voice_incs[vi][k] = base_inc * osc_mults[k] * (1.0 + drift_c * CENTS_TO_RATIO_SLOPE);
+                }
+                let (pl, pr) = equal_power_pan(v.pan);
+                voice_pan_l[vi] = pl;
+                voice_pan_r[vi] = pr;
+                voice_gain[vi] = (0.25 + 0.75 * v.vel) * 0.55;
+            }
+        }
+
+        let bow_gain = self.params.bow_noise * 0.28;
 
         for i in 0..n {
             let mut mono_sum = 0.0_f32;
@@ -286,31 +297,39 @@ impl BalladStringsPadEngine {
 
                 let mut s = 0.0_f32;
                 if use_section {
-                    let base_inc = voice_base_hz[vi] * inv_sr;
+                    let mip = voice_mip[vi];
+                    let saw_tbl = &tables.saw[mip];
+                    let tri_tbl = &tables.tri[mip];
+                    let incs = &voice_incs[vi];
                     for k in 0..SECTION_OSCS {
-                        let drift_c = v.drifts[k].next(sr) * drift_scale;
-                        let inc = base_inc * osc_mults[k] * (1.0 + drift_c * CENTS_TO_RATIO_SLOPE);
-                        let shape = if k == 2 || use_all_saw {
-                            WaveShape::Saw
+                        let p = v.oscs[k].phase;
+                        let mut np = p + incs[k];
+                        if np >= 1.0 {
+                            np -= 1.0;
+                        }
+                        v.oscs[k].phase = np;
+                        let sample = if k == 2 || use_all_saw {
+                            WaveTables::sample_table_linear(saw_tbl, p)
+                        } else if use_tri_alt {
+                            WaveTables::sample_table_linear(tri_tbl, p)
                         } else {
-                            shape_alt
+                            let s1 = WaveTables::sample_table_linear(saw_tbl, p);
+                            let s2 = WaveTables::sample_table_linear(saw_tbl, p + PW);
+                            (s1 - s2) + PW_DC
                         };
-                        s += v.oscs[k].next(tables, shape, inc, 0.32);
+                        s += sample;
                     }
-                    s *= 1.0 / SECTION_OSCS as f32;
+                    s *= INV_SECTIONS;
                 }
 
-                // Layer 2: Bow attack noise
-                if use_bow_formant {
-                    let bow = v.bow_bp.process(v.noise.pink(), SvfMode::Bandpass)
-                        * bow_e
-                        * self.params.bow_noise
-                        * 0.28;
+                // Layer 2: Bow attack noise (skip filter & RNG once bow envelope has decayed)
+                if use_bow_formant && bow_e > 1e-5 {
+                    let bow = v.bow_bp.process(v.noise.pink(), SvfMode::Bandpass) * bow_e * bow_gain;
                     s += bow;
                 }
 
                 let swell = env * env;
-                let filtered = v.filt.process(s, SvfMode::Lowpass) * swell * (0.25 + 0.75 * v.vel) * 0.55;
+                let filtered = v.filt.process(s, SvfMode::Lowpass) * swell * voice_gain[vi];
                 mono_sum += filtered;
                 dry_l += filtered * voice_pan_l[vi];
                 dry_r += filtered * voice_pan_r[vi];

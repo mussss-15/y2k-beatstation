@@ -306,35 +306,87 @@ export async function buildExportZipStream(
     host.loadPlan(events, 1);
     host.setTransport(true, 0, 0, totalSamples, false);
 
-    const masterL = new Float32Array(totalSamples);
-    const masterR = new Float32Array(totalSamples);
-    const preL = needStems ? new Float32Array(totalSamples) : null;
-    const preR = needStems ? new Float32Array(totalSamples) : null;
-    const wetL = needStems ? Array.from({ length: 16 }, () => new Float32Array(totalSamples)) : null;
-    const wetR = needStems ? Array.from({ length: 16 }, () => new Float32Array(totalSamples)) : null;
+    const isBandLabGrouped = pack === 'bandlab_vocal_ready';
+    const t16Grp = Math.max(0, Math.min(7, opts.track16BandLabGroup ?? 7));
+    const trackToGroup = new Int8Array(16).fill(t16Grp);
+    if (isBandLabGrouped) {
+      for (let g = 0; g < BANDLAB_GROUPS.length; g += 1) {
+        const grp = BANDLAB_GROUPS[g];
+        if (!grp) continue;
+        for (const t1 of grp.tracks) {
+          if (t1 >= 1 && t1 <= 16) trackToGroup[t1 - 1] = g;
+        }
+      }
+      trackToGroup[15] = t16Grp;
+    }
+
+    const EMPTY_F32 = new Float32Array(0);
+    let masterL: Float32Array = new Float32Array(totalSamples);
+    let masterR: Float32Array = new Float32Array(totalSamples);
+    const groupL = isBandLabGrouped
+      ? Array.from({ length: BANDLAB_GROUPS.length }, () => new Float32Array(totalSamples))
+      : null;
+    const groupR = isBandLabGrouped
+      ? Array.from({ length: BANDLAB_GROUPS.length }, () => new Float32Array(totalSamples))
+      : null;
+    const wetL = needStems && !isBandLabGrouped
+      ? Array.from({ length: 16 }, () => new Float32Array(totalSamples))
+      : null;
+    const wetR = needStems && !isBandLabGrouped
+      ? Array.from({ length: 16 }, () => new Float32Array(totalSamples))
+      : null;
     const dryL = needDry ? Array.from({ length: 16 }, () => new Float32Array(totalSamples)) : null;
     const dryR = needDry ? Array.from({ length: 16 }, () => new Float32Array(totalSamples)) : null;
 
+    let nullErrSq = 0;
     let offset = 0;
     while (offset < totalSamples) {
       checkAborted(opts.signal);
       const frames = Math.min(DSP_MAX_BLOCK_FRAMES, totalSamples - offset);
-      if (needStems && preL && preR && wetL && wetR) {
+      if (needStems) {
         const blk = host.processStemsChunk(frames);
         masterL.set(blk.masterL, offset);
         masterR.set(blk.masterR, offset);
-        preL.set(blk.preL, offset);
-        preR.set(blk.preR, offset);
-        for (let t = 0; t < 16; t += 1) {
-          const bwl = blk.wetL[t];
-          const bwr = blk.wetR[t];
-          if (bwl) wetL[t]?.set(bwl, offset);
-          if (bwr) wetR[t]?.set(bwr, offset);
-          if (needDry && dryL && dryR) {
-            const bdl = blk.dryL[t];
-            const bdr = blk.dryR[t];
-            if (bdl) dryL[t]?.set(bdl, offset);
-            if (bdr) dryR[t]?.set(bdr, offset);
+
+        // EXP-05 Null Test computed on-the-fly (no full-song preL/preR buffers needed!)
+        for (let i = 0; i < frames; i += 1) {
+          let sumL = 0;
+          let sumR = 0;
+          for (let t = 0; t < 16; t += 1) {
+            sumL += blk.wetL[t]?.[i] ?? 0;
+            sumR += blk.wetR[t]?.[i] ?? 0;
+          }
+          const dL = sumL - (blk.preL[i] ?? 0);
+          const dR = sumR - (blk.preR[i] ?? 0);
+          nullErrSq += 0.5 * (dL * dL + dR * dR);
+        }
+
+        if (isBandLabGrouped && groupL && groupR) {
+          for (let t = 0; t < 16; t += 1) {
+            const g = trackToGroup[t] ?? 0;
+            const gl = groupL[g];
+            const gr = groupR[g];
+            const bwl = blk.wetL[t];
+            const bwr = blk.wetR[t];
+            if (gl && gr && bwl && bwr) {
+              for (let i = 0; i < frames; i += 1) {
+                gl[offset + i] = (gl[offset + i] ?? 0) + (bwl[i] ?? 0);
+                gr[offset + i] = (gr[offset + i] ?? 0) + (bwr[i] ?? 0);
+              }
+            }
+          }
+        } else if (wetL && wetR) {
+          for (let t = 0; t < 16; t += 1) {
+            const bwl = blk.wetL[t];
+            const bwr = blk.wetR[t];
+            if (bwl) wetL[t]?.set(bwl, offset);
+            if (bwr) wetR[t]?.set(bwr, offset);
+            if (needDry && dryL && dryR) {
+              const bdl = blk.dryL[t];
+              const bdr = blk.dryR[t];
+              if (bdl) dryL[t]?.set(bdl, offset);
+              if (bdr) dryR[t]?.set(bdr, offset);
+            }
           }
         }
       } else {
@@ -354,21 +406,8 @@ export async function buildExportZipStream(
     integratedLufs = loud.integratedLufs;
     truePeakDbtp = loud.truePeakDbtp;
 
-    // EXP-05 Null Test: sum(16 wet) - preMaster <= -80 dBFS RMS
-    if (needStems && preL && preR && wetL && wetR) {
-      let errSq = 0;
-      for (let i = 0; i < totalSamples; i += 1) {
-        let sumL = 0;
-        let sumR = 0;
-        for (let t = 0; t < 16; t += 1) {
-          sumL += wetL[t]?.[i] ?? 0;
-          sumR += wetR[t]?.[i] ?? 0;
-        }
-        const dL = sumL - (preL[i] ?? 0);
-        const dR = sumR - (preR[i] ?? 0);
-        errSq += 0.5 * (dL * dL + dR * dR);
-      }
-      const rms = Math.sqrt(errSq / Math.max(1, totalSamples));
+    if (needStems) {
+      const rms = Math.sqrt(nullErrSq / Math.max(1, totalSamples));
       nullTestRmsDbfs = rms > 1e-12 ? 20 * Math.log10(rms) : -140;
     }
 
@@ -383,6 +422,13 @@ export async function buildExportZipStream(
       }
     };
     scanPeak(masterL, masterR);
+    if (groupL && groupR) {
+      for (let g = 0; g < groupL.length; g += 1) {
+        const gl = groupL[g];
+        const gr = groupR[g];
+        if (gl && gr) scanPeak(gl, gr);
+      }
+    }
     if (wetL && wetR) {
       for (let t = 0; t < 16; t += 1) {
         const wl = wetL[t];
@@ -438,26 +484,19 @@ export async function buildExportZipStream(
         }),
       );
     }
+    // Release master buffers before resampling stems
+    masterL = EMPTY_F32;
+    masterR = EMPTY_F32;
 
     // BandLab Vocal-Ready: 8 grouped Wet stems (leaving 8 vocal tracks on BandLab free 16-track cap)
-    if (pack === 'bandlab_vocal_ready' && wetL && wetR) {
-      const t16Grp = Math.max(0, Math.min(7, opts.track16BandLabGroup ?? 7));
+    if (isBandLabGrouped && groupL && groupR) {
       for (let g = 0; g < BANDLAB_GROUPS.length; g += 1) {
         checkAborted(opts.signal);
         const grp = BANDLAB_GROUPS[g];
-        if (!grp) continue;
+        const gl = groupL[g];
+        const gr = groupR[g];
+        if (!grp || !gl || !gr) continue;
         const memberTracks = g === t16Grp ? [...grp.tracks, 16] : [...grp.tracks];
-        const sumL = new Float32Array(totalSamples);
-        const sumR = new Float32Array(totalSamples);
-        for (const t1 of memberTracks) {
-          const wl = wetL[t1 - 1];
-          const wr = wetR[t1 - 1];
-          if (!wl || !wr) continue;
-          for (let i = 0; i < totalSamples; i += 1) {
-            sumL[i] = (sumL[i] ?? 0) + (wl[i] ?? 0);
-            sumR[i] = (sumR[i] ?? 0) + (wr[i] ?? 0);
-          }
-        }
         const fname = `stems_bandlab/${formatStemFilename({
           prefix: grp.name,
           bpm: project.bpm,
@@ -467,7 +506,7 @@ export async function buildExportZipStream(
           tag: 'WET',
         })}`;
         files.push(
-          await streamWavToZip(writer, fname, sumL, sumR, {
+          await streamWavToZip(writer, fname, gl, gr, {
             targetSr,
             bitDepth,
             allowMono,
@@ -475,6 +514,9 @@ export async function buildExportZipStream(
             note: `BandLab Group (${memberTracks.map((t) => `T${t}`).join('+')})`,
           }),
         );
+        // Release group buffer immediately after streaming into ZIP64
+        groupL[g] = EMPTY_F32;
+        groupR[g] = EMPTY_F32;
       }
     }
 

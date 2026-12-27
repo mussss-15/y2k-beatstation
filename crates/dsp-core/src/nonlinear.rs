@@ -83,17 +83,17 @@ impl HalfBand2x {
 
     #[inline]
     fn downsample(&mut self, pair: [f32; 2]) -> f32 {
-        // Push 2 samples into 7-tap half-band FIR
-        let mut out = 0.0;
-        for &s in &pair {
-            for i in (1..7).rev() {
-                self.dn_hist[i] = self.dn_hist[i - 1];
-            }
-            self.dn_hist[0] = s;
-            out = Self::C0 * self.dn_hist[3]
-                + Self::C1 * (self.dn_hist[2] + self.dn_hist[4])
-                + Self::C3 * (self.dn_hist[0] + self.dn_hist[6]);
-        }
+        // Shift 7-tap history by 2 and evaluate FIR once on the decimated output sample
+        self.dn_hist[6] = self.dn_hist[4];
+        self.dn_hist[5] = self.dn_hist[3];
+        self.dn_hist[4] = self.dn_hist[2];
+        self.dn_hist[3] = self.dn_hist[1];
+        self.dn_hist[2] = self.dn_hist[0];
+        self.dn_hist[1] = pair[0];
+        self.dn_hist[0] = pair[1];
+        let out = Self::C0 * self.dn_hist[3]
+            + Self::C1 * (self.dn_hist[2] + self.dn_hist[4])
+            + Self::C3 * (self.dn_hist[0] + self.dn_hist[6]);
         flush_denormal(out)
     }
 }

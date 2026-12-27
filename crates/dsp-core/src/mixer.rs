@@ -6,7 +6,10 @@
 //! Compressor/Sidechain -> Color Rack -> Width -> Fader -> Pan -> Mute/Solo -> Sum + Send A/B
 
 use crate::filter::{SvfMode, ZdfSvf};
-use crate::math::{db_to_lin, det_cos_rad, det_exp, det_sin, det_sin_rad, det_tanh, flush_denormal, Pcg32};
+use crate::math::{
+    db_to_lin, det_cos_rad, det_exp, det_sin, det_sin_rad, det_tanh, fast_log2, flush_denormal,
+    Pcg32,
+};
 use crate::voice::equal_power_pan;
 use core::f32::consts::TAU;
 
@@ -245,7 +248,7 @@ impl Compressor {
         let in_db = if det_raw <= 1e-6 {
             -120.0
         } else {
-            20.0 * det_raw.log10()
+            6.0205999 * fast_log2(det_raw)
         };
 
         let sr_changed = sr != self.cached_sr;
@@ -260,7 +263,8 @@ impl Compressor {
         }
         let rel_c = if self.auto_release {
             let rel_ms = (self.release_ms * (0.4 + 0.6 * (self.last_gr_db / 12.0).clamp(0.0, 1.0))).clamp(5.0, 2000.0);
-            1.0 - det_exp(-1.0 / (rel_ms * 0.001 * sr).max(1.0))
+            let tau = (rel_ms * 0.001 * sr).max(1.0);
+            1.0 / (tau + 0.5)
         } else {
             if self.release_ms != self.cached_rel_ms {
                 self.cached_rel_ms = self.release_ms;
@@ -703,6 +707,147 @@ impl ChannelStrip {
 
         self.meter.push(l, r);
         (l, r)
+    }
+
+    /// Block-oriented channel strip processing with O(1) silent/muted block skip and hoisted invariants.
+    /// Returns `true` if non-zero output may have been written to `out_l`/`out_r`.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_block(
+        &mut self,
+        dry_l: &[f32],
+        dry_r: &[f32],
+        sc_key: Option<(&[f32], &[f32])>,
+        out_l: &mut [f32],
+        out_r: &mut [f32],
+        sr: f32,
+        any_solo: bool,
+        had_input: bool,
+    ) -> bool {
+        let n = out_l.len().min(out_r.len()).min(dry_l.len()).min(dry_r.len());
+        let audible = if self.mute {
+            false
+        } else if any_solo {
+            self.solo
+        } else {
+            true
+        };
+        let has_vinyl = self.color.vinyl_amount > 1e-4
+            && self.color.order.iter().any(|&m| m == ColorModule::Vinyl);
+
+        // Fast O(1) skip for completely idle or muted tracks
+        if (!had_input && !has_vinyl && self.idle_samples >= 2048)
+            || !audible
+            || self.fader_db <= -59.5
+        {
+            out_l[..n].fill(0.0);
+            out_r[..n].fill(0.0);
+            self.meter.push(0.0, 0.0);
+            if !had_input && !has_vinyl {
+                self.idle_samples = self.idle_samples.saturating_add(n as u32);
+            }
+            return false;
+        }
+
+        // Hoist cached linear gains and equal-power pan once per block
+        if self.trim_db != self.cached_trim_db {
+            self.cached_trim_db = self.trim_db;
+            self.cached_trim_lin = db_to_lin(self.trim_db);
+        }
+        let trim = if self.phase_invert {
+            -self.cached_trim_lin
+        } else {
+            self.cached_trim_lin
+        };
+        if self.fader_db != self.cached_fader_db {
+            self.cached_fader_db = self.fader_db;
+            self.cached_fader_lin = db_to_lin(self.fader_db);
+        }
+        if self.pan != self.cached_pan {
+            self.cached_pan = self.pan;
+            let (pl, pr) = equal_power_pan(self.pan);
+            self.cached_pl = pl;
+            self.cached_pr = pr;
+        }
+        let norm = core::f32::consts::SQRT_2 * self.cached_fader_lin;
+        let out_gain_l = self.cached_pl * norm;
+        let out_gain_r = self.cached_pr * norm;
+
+        let hpf_on = self.hpf_hz > 22.0;
+        let lpf_on = self.lpf_hz < 19_500.0;
+        let eq_on = [
+            self.eq[0].gain_db.abs() >= 1e-4,
+            self.eq[1].gain_db.abs() >= 1e-4,
+            self.eq[2].gain_db.abs() >= 1e-4,
+            self.eq[3].gain_db.abs() >= 1e-4,
+        ];
+        let any_eq = eq_on[0] || eq_on[1] || eq_on[2] || eq_on[3];
+        let comp_on = self.comp.enabled;
+        let color_on = self.color.order.iter().any(|&m| m != ColorModule::Off);
+        let width_on = (self.width - 1.0).abs() > 1e-3;
+        let width_clamped = self.width.clamp(0.0, 1.8);
+
+        let mut block_peak = 0.0_f32;
+        for i in 0..n {
+            let dl = dry_l[i];
+            let dr = dry_r[i];
+            let abs_in = dl.abs().max(dr.abs());
+            if abs_in > 1e-7 || has_vinyl {
+                self.idle_samples = 0;
+            } else if self.idle_samples >= 2048 {
+                out_l[i] = 0.0;
+                out_r[i] = 0.0;
+                self.meter.push(0.0, 0.0);
+                continue;
+            } else {
+                self.idle_samples += 1;
+            }
+
+            let mut l = dl * trim;
+            let mut r = dr * trim;
+
+            if hpf_on {
+                l = self.hpf_l.process(l, SvfMode::Highpass);
+                r = self.hpf_r.process(r, SvfMode::Highpass);
+            }
+            if lpf_on {
+                l = self.lpf_l.process(l, SvfMode::Lowpass);
+                r = self.lpf_r.process(r, SvfMode::Lowpass);
+            }
+            if any_eq {
+                if eq_on[0] { (l, r) = self.eq[0].process(l, r); }
+                if eq_on[1] { (l, r) = self.eq[1].process(l, r); }
+                if eq_on[2] { (l, r) = self.eq[2].process(l, r); }
+                if eq_on[3] { (l, r) = self.eq[3].process(l, r); }
+            }
+            if comp_on {
+                let sc = match sc_key {
+                    Some((sl, sr_buf)) => 0.5 * (sl[i] + sr_buf[i]),
+                    None => 0.0,
+                };
+                (l, r) = self.comp.process(l, r, sc, sr);
+            }
+            if color_on {
+                (l, r) = self.color.process(l, r, sr);
+            }
+            if width_on {
+                let mid = 0.5 * (l + r);
+                let side = 0.5 * (l - r) * width_clamped;
+                l = mid + side;
+                r = mid - side;
+            }
+
+            l = flush_denormal(l * out_gain_l);
+            r = flush_denormal(r * out_gain_r);
+            out_l[i] = l;
+            out_r[i] = r;
+            let p = l.abs().max(r.abs());
+            if p > block_peak {
+                block_peak = p;
+            }
+            self.meter.push(l, r);
+        }
+        block_peak > 0.0
     }
 }
 
