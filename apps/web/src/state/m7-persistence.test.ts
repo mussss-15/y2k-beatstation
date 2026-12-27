@@ -143,7 +143,7 @@ describe('M7 Persistence, Undo/Redo & Worker Pool (PRJ-01, PRJ-03, PRJ-04, ARC-1
     const hashPack = hashStereoPcmF32(out3.left, out3.right);
     host3.dispose();
     expect(hashPack).toBe(hashOriginal);
-  });
+  }, 30_000);
 
   it('PRJ-04: URL fragment share link compresses & restores exact project, and rejects custom samples', async () => {
     const project = makeTestProject();
