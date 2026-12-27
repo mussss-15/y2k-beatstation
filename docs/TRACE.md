@@ -147,13 +147,13 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | PRJ-02 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
 | PRJ-03 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
 | PRJ-04 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
-| ANA-01 | - | - | - | todo |
-| ANA-02 | - | - | - | todo |
-| ANA-03 | - | - | - | todo |
-| ANA-04 | - | - | - | todo |
-| ANA-05 | - | - | - | todo |
-| ANA-06 | - | - | - | todo |
-| ANA-07 | - | - | - | todo |
+| ANA-01 | `apps/web/src/workers/analyzer-worker.ts`, `apps/web/src/views/ListenView.tsx` | `qa/e2e/m8-analyzer.spec.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-02 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-03 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-04 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-05 | `packages/analyzer/src/reference-analyzer.ts` | `packages/analyzer/src/m8-analyzer.test.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-06 | `packages/analyzer/src/reference-analyzer.ts`, `scripts/bench-analyzer-60.ts` | `packages/analyzer/src/m8-analyzer.test.ts`, `scripts/bench-analyzer-60.ts` | `docs/EVIDENCE/M8.md` | pass |
+| ANA-07 | `packages/analyzer/src/reference-analyzer.ts`, `apps/web/src/views/ListenView.tsx` | `packages/analyzer/src/m8-analyzer.test.ts`, `qa/e2e/m8-analyzer.spec.ts` | `docs/EVIDENCE/M8.md` | pass |
 | EXP-01 | - | - | - | todo |
 | EXP-02 | - | - | - | todo |
 | EXP-03 | - | - | - | todo |

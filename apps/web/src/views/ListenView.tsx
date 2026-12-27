@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  buildDnaTransferFromAnalysis,
+  type ReferenceAnalysis,
+} from '@y2k/analyzer';
 import { DspWasmInstance } from '@y2k/audio-engine';
 import type { ProjectV1 } from '@y2k/contracts';
 import { generateVerifiedSong, SONG_TEMPLATES } from '@y2k/music-engine';
@@ -19,19 +23,21 @@ interface EarRating {
 }
 
 /**
- * VIEW-05 Listen View + `/listen` 12-Template Ear-Test Rating Sheet (EAR-01)
- * + `/bench` In-Browser WASM RTF Benchmark (PERF-12) + A/B Loudness Compare.
+ * VIEW-05 Listen View + ANA-01..07 Local Reference Analyzer (Worker, zero network, "ค่าประมาณ" badge,
+ * "ใช้ DNA กับบีทใหม่" without copying melody) + EAR-01 (/listen 12-template rating) + PERF-12 (/bench).
  */
 export function ListenView({
   project,
   meter,
+  onCommitProject,
   onLoadTemplateAndPlay,
 }: ListenViewProps) {
   const [abCompare, setAbCompare] = useState<'A' | 'B'>('A');
   const [refFileName, setRefFileName] = useState<string | null>(null);
-  const [refAnalysisNote, setRefAnalysisNote] = useState<string>(
-    'เลือกไฟล์เพลงอ้างอิง (.wav / .mp3 / .m4a) เพื่อวิเคราะห์ในเครื่อง 100% — ไม่มีการส่งออกเครือข่าย',
-  );
+  const [refAnalyzing, setRefAnalyzing] = useState(false);
+  const [refError, setRefError] = useState<string | null>(null);
+  const [refAnalysis, setRefAnalysis] = useState<ReferenceAnalysis | null>(null);
+  const [dnaAppliedMsg, setDnaAppliedMsg] = useState<string | null>(null);
   const [earRatings, setEarRatings] = useState<Record<string, EarRating>>({});
   const [benchResult, setBenchResult] = useState<{
     rtf: number;
@@ -78,6 +84,101 @@ export function ListenView({
       ctx.stroke();
     }
   }, [meter.scope]);
+
+  // ANA-01: Decode locally and offload analysis to dedicated Web Worker (zero network requests)
+  const runLocalReferenceAnalyzer = useCallback(async (left: Float32Array, right: Float32Array, sr: number) => {
+    setRefAnalyzing(true);
+    setRefError(null);
+    setDnaAppliedMsg(null);
+    try {
+      const analysis = await new Promise<ReferenceAnalysis>((resolve, reject) => {
+        const worker = new Worker(new URL('../workers/analyzer-worker.ts', import.meta.url), {
+          type: 'module',
+        });
+        worker.onmessage = (ev: MessageEvent) => {
+          const data = ev.data as { type?: string; analysis?: ReferenceAnalysis; message?: string };
+          if (data.type === 'analyze:ok' && data.analysis) {
+            worker.terminate();
+            resolve(data.analysis);
+          } else if (data.type === 'error') {
+            worker.terminate();
+            reject(new Error(data.message ?? 'Analyzer worker error'));
+          }
+        };
+        worker.onerror = (err) => {
+          worker.terminate();
+          reject(new Error(err.message));
+        };
+        const lBuf = left.slice().buffer;
+        const rBuf = right.slice().buffer;
+        worker.postMessage({ type: 'analyze', left: lBuf, right: rBuf, sampleRate: sr }, [lBuf, rBuf]);
+      });
+      setRefAnalysis(analysis);
+    } catch (err) {
+      setRefError(err instanceof Error ? err.message : 'วิเคราะห์ไฟล์ไม่สำเร็จ');
+    } finally {
+      setRefAnalyzing(false);
+    }
+  }, []);
+
+  const handleReferenceFileSelect = useCallback(
+    async (file: File) => {
+      setRefFileName(file.name);
+      setRefError(null);
+      setRefAnalyzing(true);
+      try {
+        const ab = await file.arrayBuffer();
+        const ctx = new AudioContext();
+        const decoded = await ctx.decodeAudioData(ab);
+        const left = decoded.getChannelData(0).slice();
+        const right = (decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : left).slice();
+        const sr = decoded.sampleRate;
+        await ctx.close();
+        await runLocalReferenceAnalyzer(left, right, sr);
+      } catch (err) {
+        setRefAnalyzing(false);
+        setRefError(err instanceof Error ? err.message : 'ไม่สามารถถอดรหัสไฟล์เสียงนี้ได้');
+      }
+    },
+    [runLocalReferenceAnalyzer],
+  );
+
+  // Also allow analyzing the current synthesized beat directly (handy for quick demo & E2E verification!)
+  const handleAnalyzeCurrentBeat = useCallback(async () => {
+    setRefFileName(`${project.title} (เรนเดอร์ในเครื่อง 8 ห้อง)`);
+    setRefAnalyzing(true);
+    try {
+      const wasmBytes = await liveAudioEngine.loadWasmBytes();
+      const host = await DspWasmInstance.fromBytes(wasmBytes, 48_000, project.seed);
+      const rendered = renderProjectStereo(host, project, { maxBars: 8, tailSeconds: 0.2, hq: false });
+      host.dispose();
+      await runLocalReferenceAnalyzer(rendered.left, rendered.right, rendered.sampleRate);
+    } catch (err) {
+      setRefAnalyzing(false);
+      setRefError(err instanceof Error ? err.message : 'วิเคราะห์บีทปัจจุบันไม่สำเร็จ');
+    }
+  }, [project, runLocalReferenceAnalyzer]);
+
+  // ANA-07: Apply only BPM, Key, Tuning, Swing, Energy & Band DNA to a brand-new original beat
+  const handleApplyDnaToNewBeat = useCallback(() => {
+    if (!refAnalysis) return;
+    const dna = buildDnaTransferFromAnalysis(refAnalysis);
+    const nextSeed = ((Date.now() ^ 0x4a2f1) & 0xfffffff) >>> 0;
+    const generated = generateVerifiedSong({
+      seed: nextSeed,
+      genreWeights: dna.genreWeights,
+      sliders: dna.sliders,
+      bpmOverride: dna.bpmOverride,
+      keyRootOverride: dna.keyRootOverride,
+      scaleOverride: dna.scaleOverride,
+      detuneCentsOverride: dna.detuneCentsOverride,
+      swingOverride: dna.swingOverride,
+    }).project;
+    onCommitProject(generated, 'apply_reference_dna');
+    setDnaAppliedMsg(
+      `สร้างบีทใหม่จาก DNA ค่าประมาณ (${dna.bpmOverride} BPM • ${dna.keyRootOverride} ${dna.scaleOverride} • ${dna.detuneCentsOverride}c) โดยแต่งทำนองใหม่ทั้งหมด`,
+    );
+  }, [refAnalysis, onCommitProject]);
 
   const runDeviceBenchmark = useCallback(async () => {
     setBenchRunning(true);
@@ -173,11 +274,12 @@ export function ListenView({
         />
       </section>
 
-      {/* Reference Analyzer Local Dropzone (VIEW-05; M8 full DSP analyzer hooks here) */}
+      {/* ANA-01..07: Local Reference Analyzer (Web Worker, zero network, always labeled "ค่าประมาณ") */}
       <section className="yk-surface" aria-label="วิเคราะห์เพลงอ้างอิงในเครื่อง">
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-          <strong style={{ fontSize: 15 }}>Reference Analyzer (ประมวลผลในเครื่อง 100%)</strong>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+          <strong style={{ fontSize: 15 }}>Reference Analyzer (Worker ในเครื่อง 100%)</strong>
           <span
+            data-testid="analyzer-estimate-badge"
             style={{
               fontSize: 11,
               fontWeight: 700,
@@ -191,21 +293,94 @@ export function ListenView({
             ค่าประมาณ
           </span>
         </div>
-        <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--ink-700)' }}>{refAnalysisNote}</p>
-        <input
-          type="file"
-          accept="audio/*"
-          aria-label="เลือกไฟล์เสียงอ้างอิง"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            setRefFileName(f.name);
-            setRefAnalysisNote(`โหลดไฟล์ในเครื่องแล้ว: ${f.name} (${Math.round(f.size / 1024)} KB) — พร้อมวิเคราะห์ใน M8`);
-          }}
-        />
+
+        <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--ink-700)' }}>
+          ไฟล์เสียงถูกวิเคราะห์ใน Web Worker บนอุปกรณ์นี้เท่านั้น ไม่มีการอัปโหลดออกเครือข่าย — ใช้เพื่อดูแนวทาง BPM, คีย์, จูน และสมดุลย่านความถี่ (ไม่คัดลอกทำนอง)
+        </p>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+          <input
+            type="file"
+            accept="audio/*"
+            aria-label="เลือกไฟล์เสียงอ้างอิง"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleReferenceFileSelect(f);
+            }}
+          />
+          <Button
+            data-testid="analyze-current-btn"
+            color="pueak"
+            state={refAnalyzing ? 'loading' : 'default'}
+            onClick={() => void handleAnalyzeCurrentBeat()}
+          >
+            {refAnalyzing ? 'กำลังวิเคราะห์ใน Worker...' : 'วิเคราะห์บีทปัจจุบัน'}
+          </Button>
+        </div>
+
         {refFileName && (
-          <div className="mono" style={{ marginTop: 6, fontSize: 12 }}>
-            ไฟล์ที่เลือก: {refFileName}
+          <div className="mono" style={{ fontSize: 12, marginBottom: 6, color: 'var(--ink-700)' }}>
+            แหล่งวิเคราะห์: {refFileName}
+          </div>
+        )}
+        {refError && (
+          <div className="yk-band" role="alert" style={{ borderColor: 'var(--lc-daeng-deep)', fontSize: 13 }}>
+            {refError}
+          </div>
+        )}
+
+        {refAnalysis && (
+          <div data-testid="analyzer-results" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+            <div className="yk-band" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--ink-700)' }}>BPM (ค่าประมาณ)</div>
+                <div className="mono" style={{ fontSize: 18, fontWeight: 700 }}>{refAnalysis.bpm} BPM</div>
+                <div className="mono" style={{ fontSize: 11 }}>
+                  Half {refAnalysis.halfTimeBpm} • Double {refAnalysis.doubleTimeBpm} • ความมั่นใจ {Math.round(refAnalysis.bpmConfidence * 100)}%
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--ink-700)' }}>Tuning Offset</div>
+                <div className="mono" style={{ fontSize: 18, fontWeight: 700 }}>
+                  {refAnalysis.tuningCents >= 0 ? `+${refAnalysis.tuningCents}c` : `${refAnalysis.tuningCents}c`}
+                </div>
+                <div className="mono" style={{ fontSize: 11 }}>
+                  Swing ~{refAnalysis.swingPercent}% • Width {Math.round(refAnalysis.stereoWidth * 100)}%
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--ink-700)' }}>คีย์ 3 อันดับแรก</div>
+                {refAnalysis.keyCandidates.map((kc, i) => (
+                  <div key={`${kc.root}_${kc.scale}_${i}`} className="mono" style={{ fontSize: 12 }}>
+                    {i + 1}. {kc.root} {kc.scale} ({kc.score.toFixed(2)})
+                  </div>
+                ))}
+              </div>
+              <div>
+                <div style={{ fontSize: 11, color: 'var(--ink-700)' }}>Loudness &amp; 5-Band</div>
+                <div className="mono" style={{ fontSize: 12 }}>
+                  {refAnalysis.lufsIntegrated} LUFS • {refAnalysis.truePeakDbtp} dBTP
+                </div>
+                <div className="mono" style={{ fontSize: 11 }}>
+                  Sub {refAnalysis.bandBalance.sub} | Low {refAnalysis.bandBalance.low} | Mid {refAnalysis.bandBalance.mid} | Hi {refAnalysis.bandBalance.highMid} | Air {refAnalysis.bandBalance.air} dB
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+              <Button data-testid="apply-dna-btn" color="bua" onClick={handleApplyDnaToNewBeat}>
+                ใช้ DNA กับบีทใหม่ (แต่งทำนองใหม่ทั้งหมด)
+              </Button>
+              <span className="mono" style={{ fontSize: 11, color: 'var(--ink-700)' }}>
+                วิเคราะห์เสร็จใน {refAnalysis.elapsedMs} ms • {refAnalysis.sections.length} ท่อน
+              </span>
+            </div>
+
+            {dnaAppliedMsg && (
+              <div className="yk-band" role="status" style={{ fontSize: 12 }}>
+                {dnaAppliedMsg}
+              </div>
+            )}
           </div>
         )}
       </section>

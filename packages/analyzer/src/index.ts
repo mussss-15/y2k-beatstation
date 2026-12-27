@@ -1,5 +1,6 @@
 export * from './loudness.js';
 export * from './mix-doctor.js';
+export * from './reference-analyzer.js';
 
 export function computeRmsDbfs(samples: Float32Array): number {
   if (samples.length === 0) return -Infinity;
