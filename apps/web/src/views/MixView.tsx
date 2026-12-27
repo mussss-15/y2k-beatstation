@@ -234,7 +234,7 @@ export function MixView({
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, maxWidth: '100%' }}>
       {/* Master Bus & Mix Doctor (VIEW-04) */}
       <section className="yk-surface" aria-label="Master Bus และ Mix Doctor">
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
@@ -350,11 +350,12 @@ export function MixView({
           Sample Chopper (.wav / .sf2) &amp; Drum Designer
         </strong>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <label style={{ fontSize: 13 }}>
-            โหลดไฟล์ .wav / .sf2{' '}
+          <label style={{ fontSize: 13, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+            <span>โหลดไฟล์ .wav / .sf2</span>
             <input
               type="file"
               accept=".wav,.sf2,audio/wav"
+              style={{ maxWidth: '100%', minWidth: 0 }}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
@@ -467,11 +468,12 @@ export function MixView({
                 </Button>
               </>
             )}
-            <label style={{ fontSize: 12 }}>
-              นำเข้า .mid{' '}
+            <label style={{ fontSize: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+              <span>นำเข้า .mid</span>
               <input
                 type="file"
                 accept=".mid,.midi,audio/midi"
+                style={{ maxWidth: '100%', minWidth: 0 }}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) void handleImportMidiFile(file);

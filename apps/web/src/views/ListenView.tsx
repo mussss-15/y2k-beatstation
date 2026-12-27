@@ -526,7 +526,7 @@ export function ListenView({
                     <div
                       style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
                         gap: 6,
                       }}
                     >
@@ -535,6 +535,7 @@ export function ListenView({
                           key={cat.key}
                           style={{
                             display: 'flex',
+                            flexWrap: 'wrap',
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             gap: 4,
