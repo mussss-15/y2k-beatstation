@@ -109,22 +109,22 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | PRE-05 | `packages/presets/src/instruments.ts`, `packages/presets/src/drum-kits.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
 | PRE-06 | `packages/presets/src/instruments.ts`, `packages/presets/src/drum-kits.ts`, `packages/presets/src/fx-presets.ts` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
 | PRE-07 | `packages/presets/src/instruments.ts`, `packages/presets/src/drum-kits.ts`, `docs/SOUND_DESIGN.md` | `packages/presets/src/m5-presets.test.ts` | `docs/EVIDENCE/M5.md` | pass |
-| UI-01 | - | - | - | todo |
-| UI-02 | - | - | - | todo |
-| UI-03 | - | - | - | todo |
-| UI-04 | - | - | - | todo |
-| UI-05 | - | - | - | todo |
-| MOB-01 | - | - | - | todo |
-| MOB-02 | - | - | - | todo |
-| MOB-03 | - | - | - | todo |
+| UI-01 | `packages/ui-kit/src/tokens.ts`, `packages/ui-kit/src/theme.css` | `packages/ui-kit/src/m6-design-system.test.ts` | `docs/EVIDENCE/M6.md` | pass |
+| UI-02 | `packages/ui-kit/src/tokens.ts`, `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| UI-03 | `apps/web/src/main.tsx`, `apps/web/src/UiShowcase.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| UI-04 | `packages/ui-kit/src/theme.css` | `packages/ui-kit/src/m6-design-system.test.ts` | `docs/EVIDENCE/M6.md` | pass |
+| UI-05 | `packages/ui-kit/src/components.tsx`, `apps/web/src/UiShowcase.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-01 | `packages/ui-kit/src/theme.css`, `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-02 | `packages/ui-kit/src/theme.css`, `packages/ui-kit/src/components.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-03 | `apps/web/src/App.tsx`, `packages/ui-kit/src/components.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
 | MOB-04 | - | - | - | todo |
-| MOB-05 | - | - | - | todo |
-| MOB-06 | - | - | - | todo |
-| MOB-07 | - | - | - | todo |
-| MOB-08 | - | - | - | todo |
-| MOB-09 | - | - | - | todo |
-| MOB-10 | - | - | - | todo |
-| MOB-11 | - | - | - | todo |
+| MOB-05 | `packages/ui-kit/src/components.tsx` | `apps/web/src/UiShowcase.tsx` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-06 | `packages/ui-kit/src/components.tsx`, `packages/ui-kit/src/theme.css` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-07 | `packages/ui-kit/src/theme.css`, `packages/ui-kit/src/components.tsx`, `apps/web/src/audio/live-engine.ts` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-08 | `apps/web/src/audio/live-engine.ts`, `apps/web/public/worklet/dsp-processor.js` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-09 | `apps/web/public/sw.js`, `apps/web/src/main.tsx`, `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-10 | `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
+| MOB-11 | `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
 | VIEW-01 | - | - | - | todo |
 | VIEW-02 | - | - | - | todo |
 | VIEW-03 | - | - | - | todo |

@@ -235,6 +235,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource/anuphan':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/ibm-plex-mono':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/ibm-plex-sans-thai':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@y2k/analyzer':
         specifier: workspace:*
         version: link:../../packages/analyzer
@@ -303,9 +312,19 @@ importers:
 
   packages/presets:
     dependencies:
+      '@y2k/audio-engine':
+        specifier: workspace:*
+        version: link:../audio-engine
       '@y2k/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@y2k/music-engine':
+        specifier: workspace:*
+        version: link:../music-engine
+    devDependencies:
+      '@y2k/analyzer':
+        specifier: workspace:*
+        version: link:../analyzer
 
   packages/ui-kit:
     dependencies:
@@ -790,6 +809,15 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fontsource/anuphan@6.0.0':
+    resolution: {integrity: sha512-VNeC8T7B1ZmGrWHGHV2IaTySXfJnlaxLjitkEgK9eZmErLjRlciI5xDs7tDDCa1MGeiiHWUve9HpMIQXHWH9Xg==}
+
+  '@fontsource/ibm-plex-mono@6.0.0':
+    resolution: {integrity: sha512-tx9ksbWJzCJLroqro+mscU1O82pkhY1EnMmzToY6GPJ+wmVPYiQfgykYzzk/XX59PP0PexpbpDZANHbidMAsQw==}
+
+  '@fontsource/ibm-plex-sans-thai@6.0.0':
+    resolution: {integrity: sha512-g/lw6yaJgwnmWG71BLsaxtbC4IDMpJfpK8gMo6Wn+ayRn8XfVypgCDujkpdTXlfxwmsX+CLCeUdqCwDrTRRKSA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2266,6 +2294,12 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
+
+  '@fontsource/anuphan@6.0.0': {}
+
+  '@fontsource/ibm-plex-mono@6.0.0': {}
+
+  '@fontsource/ibm-plex-sans-thai@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

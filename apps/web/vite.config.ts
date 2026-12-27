@@ -17,6 +17,7 @@ export default defineConfig({
       '@y2k/analyzer': path.resolve(root, 'packages/analyzer/src/index.ts'),
       '@y2k/exporter': path.resolve(root, 'packages/exporter/src/index.ts'),
       '@y2k/presets': path.resolve(root, 'packages/presets/src/index.ts'),
+      '@y2k/ui-kit/theme.css': path.resolve(root, 'packages/ui-kit/src/theme.css'),
       '@y2k/ui-kit': path.resolve(root, 'packages/ui-kit/src/index.ts'),
     },
   },
