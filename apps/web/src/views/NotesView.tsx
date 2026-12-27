@@ -417,7 +417,7 @@ export function NotesView({ project, uiMode, onCommitProject }: NotesViewProps) 
         </div>
 
         {/* 2x8 Mobile Step Cells */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: 4, marginBottom: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(40px, 1fr))', gap: 4, marginBottom: 10, overflowX: 'auto', paddingBottom: 2 }}>
           {Array.from({ length: 16 }, (_, stepIdx) => {
             const ev = barStepMap.get(stepIdx);
             return (
