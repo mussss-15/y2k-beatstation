@@ -43,7 +43,7 @@ test.describe('M6 Design System & Mobile-First PWA Shell (UI-01..05, MOB-01..11)
     // MOB-06: 3-detent BottomSheet opens & closes cleanly
     await page.getByRole('button', { name: /เปิด Bottom Sheet/ }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('button', { name: 'ปิดหน้าต่าง' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'ปิด', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
     expect(errors).toEqual([]);

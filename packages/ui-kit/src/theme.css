@@ -387,6 +387,7 @@ button:focus-visible,
 /* App Shell (MOB-01..MOB-07: 48px header / scroll content / 60px transport / 60px+safe nav) */
 .yk-shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 48px 1fr 60px calc(60px + env(safe-area-inset-bottom, 0px));
   height: 100dvh;
   width: 100%;
@@ -399,12 +400,14 @@ button:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 6px;
+  padding: 0 8px;
   padding-top: env(safe-area-inset-top, 0px);
   background-color: var(--kati-0);
   border-bottom: var(--border-w) solid var(--kati-200);
   min-height: 48px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .yk-content {
@@ -413,6 +416,13 @@ button:focus-visible,
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   padding: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.yk-content-inner {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .yk-transport {
@@ -424,15 +434,19 @@ button:focus-visible,
   background-color: var(--kati-100);
   border-top: var(--border-w) solid var(--kati-200);
   min-height: 60px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .yk-nav {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
   background-color: var(--kati-0);
   border-top: var(--border-w) solid var(--kati-200);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .yk-nav-tab {

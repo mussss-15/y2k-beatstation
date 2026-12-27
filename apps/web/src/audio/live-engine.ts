@@ -27,11 +27,14 @@ export interface LiveEngineState {
   readonly audioState: AudioContextState | 'uninitialized';
   readonly recoveredCount: number;
   readonly wakeLockActive: boolean;
+  readonly liveQualityMode: 'standard' | 'eco';
+  readonly suggestFreeze: boolean;
   readonly error: string | null;
 }
 
 interface NavigatorWithAudioSession extends Navigator {
   audioSession?: { type: string };
+  deviceMemory?: number;
 }
 
 interface WorkletTrackConfig {
@@ -199,6 +202,22 @@ export class LiveAudioEngine {
   private lastError: string | null = null;
   private visibilityBound = false;
   private initPromise: Promise<void> | null = null;
+  private liveQualityMode: 'standard' | 'eco' = 'standard';
+  private suggestFreeze = false;
+  private lastMeterWallMs = 0;
+  private slowMeterStreak = 0;
+
+  constructor() {
+    if (typeof navigator !== 'undefined') {
+      const nav = navigator as NavigatorWithAudioSession;
+      const mem = nav.deviceMemory ?? 4;
+      const cores = nav.hardwareConcurrency ?? 4;
+      if (mem <= 2 || cores <= 2) {
+        this.liveQualityMode = 'eco';
+        this.suggestFreeze = true;
+      }
+    }
+  }
 
   onMeter(fn: (m: LiveMeterSnapshot) => void): () => void {
     this.meterListeners.add(fn);
@@ -218,6 +237,8 @@ export class LiveAudioEngine {
       audioState: this.ctx ? this.ctx.state : 'uninitialized',
       recoveredCount: this.recoveredCount,
       wakeLockActive: this.wakeLockSentinel !== null,
+      liveQualityMode: this.liveQualityMode,
+      suggestFreeze: this.suggestFreeze,
       error: this.lastError,
     };
   }
@@ -325,6 +346,23 @@ export class LiveAudioEngine {
         scope?: number[];
       };
       if (data.type === 'meter') {
+        if (this.isPlaying && typeof performance !== 'undefined') {
+          const nowMs = performance.now();
+          if (this.lastMeterWallMs > 0) {
+            const dt = nowMs - this.lastMeterWallMs;
+            if (dt > 140) {
+              this.slowMeterStreak += 1;
+              if (this.slowMeterStreak >= 6 && this.liveQualityMode !== 'eco') {
+                this.liveQualityMode = 'eco';
+                this.suggestFreeze = true;
+                this.emitState();
+              }
+            } else {
+              this.slowMeterStreak = 0;
+            }
+          }
+          this.lastMeterWallMs = nowMs;
+        }
         if (typeof data.playheadSample === 'number') {
           this.lastPlayheadSample = data.playheadSample;
         }

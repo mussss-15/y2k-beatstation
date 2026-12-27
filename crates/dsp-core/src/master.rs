@@ -173,11 +173,13 @@ impl TruePeakLimiter {
         self.delay_r[self.write_idx] = xr;
         self.write_idx = (self.write_idx + 1) & mask;
 
-        self.last_gr_db = if self.gain < 0.9999 {
-            (-20.0 * self.gain.max(1e-6).log10()).max(0.0)
-        } else {
-            0.0
-        };
+        if (now & 63) == 0 {
+            self.last_gr_db = if self.gain < 0.9999 {
+                (-20.0 * self.gain.max(1e-6).log10()).max(0.0)
+            } else {
+                0.0
+            };
+        }
 
         let hard_ceil = self.cached_hard_ceil;
         let out_l = (dl * self.gain).clamp(-hard_ceil, hard_ceil);

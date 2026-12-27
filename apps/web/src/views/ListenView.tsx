@@ -17,14 +17,32 @@ export interface ListenViewProps {
   readonly onLoadTemplateAndPlay: (templateId: string) => void;
 }
 
+const EAR_CATEGORIES = [
+  { key: 'drums', label: 'กลอง' },
+  { key: 'bass', label: 'เบส' },
+  { key: 'chords', label: 'คอร์ด' },
+  { key: 'lead', label: 'ลีด' },
+  { key: 'mix', label: 'มิกซ์' },
+  { key: 'genreFit', label: 'ตรงแนว' },
+] as const;
+
+type EarCategoryKey = (typeof EAR_CATEGORIES)[number]['key'];
+
 interface EarRating {
-  readonly score: number;
-  readonly note: string;
+  readonly scores: Record<EarCategoryKey, number>;
+  readonly comment: string;
+}
+
+function emptyEarRating(): EarRating {
+  return {
+    scores: { drums: 0, bass: 0, chords: 0, lead: 0, mix: 0, genreFit: 0 },
+    comment: '',
+  };
 }
 
 /**
  * VIEW-05 Listen View + ANA-01..07 Local Reference Analyzer (Worker, zero network, "ค่าประมาณ" badge,
- * "ใช้ DNA กับบีทใหม่" without copying melody) + EAR-01 (/listen 12-template rating) + PERF-12 (/bench).
+ * "ใช้ DNA กับบีทใหม่" without copying melody) + EAR-01 (/listen 12-template 6-category rating) + PERF-12 (/bench).
  */
 export function ListenView({
   project,
@@ -39,6 +57,8 @@ export function ListenView({
   const [refAnalysis, setRefAnalysis] = useState<ReferenceAnalysis | null>(null);
   const [dnaAppliedMsg, setDnaAppliedMsg] = useState<string | null>(null);
   const [earRatings, setEarRatings] = useState<Record<string, EarRating>>({});
+  const [earCopyStatus, setEarCopyStatus] = useState<string | null>(null);
+  const [expandedEarTpl, setExpandedEarTpl] = useState<string | null>('T01');
   const [benchResult, setBenchResult] = useState<{
     rtf: number;
     elapsedMs: number;
@@ -206,6 +226,33 @@ export function ListenView({
       setBenchRunning(false);
     }
   }, []);
+
+  const formatEarRatingsText = useCallback(() => {
+    const lines = [
+      `Y2K BeatStation — แบบประเมินหูคน 12 เทมเพลต (EAR-01)`,
+      `วันที่: ${new Date().toISOString()}`,
+      '',
+    ];
+    for (const tpl of SONG_TEMPLATES) {
+      const r = earRatings[tpl.id] ?? emptyEarRating();
+      const scoreSummary = EAR_CATEGORIES.map((c) => `${c.label}:${r.scores[c.key] || '-'}`).join(' | ');
+      lines.push(`${tpl.id} ${tpl.name} (${tpl.bpm} BPM, ${tpl.keyRoot} ${tpl.scale}): ${scoreSummary}`);
+      if (r.comment.trim()) {
+        lines.push(`   คอมเมนต์: ${r.comment.trim()}`);
+      }
+    }
+    return lines.join('\n');
+  }, [earRatings]);
+
+  const copyEarRatingsText = useCallback(async () => {
+    const text = formatEarRatingsText();
+    try {
+      await navigator.clipboard.writeText(text);
+      setEarCopyStatus('คัดลอกผลประเมินเป็นข้อความแล้ว');
+    } catch {
+      setEarCopyStatus('คัดลอกไม่สำเร็จ (ใช้ปุ่มส่งออก JSON ได้เลย)');
+    }
+  }, [formatEarRatingsText]);
 
   const exportEarRatings = useCallback(() => {
     const payload = {
@@ -417,50 +464,137 @@ export function ListenView({
           <div>
             <strong style={{ fontSize: 15 }}>ฟังตรวจ 12 เทมเพลต (EAR-01 • รอหูคน)</strong>
             <div style={{ fontSize: 12, color: 'var(--ink-700)' }}>
-              กดเล่นแต่ละเทมเพลตแล้วให้คะแนน 1–5 เพื่อบันทึกผลรีวิวด้วยหูคนจริง
+              ให้คะแนน 1–5 ครบ 6 หมวด (กลอง, เบส, คอร์ด, ลีด, มิกซ์, ตรงแนว) พร้อมคอมเมนต์และคัดลอกผลได้ทันที
             </div>
           </div>
-          <Button color="mint" onClick={exportEarRatings}>
-            ส่งออกคะแนน JSON
-          </Button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <Button data-testid="ear-copy-text-btn" color="chayen" onClick={() => void copyEarRatingsText()}>
+              คัดลอกผลเป็นข้อความ
+            </Button>
+            <Button color="mint" onClick={exportEarRatings}>
+              ส่งออก JSON
+            </Button>
+          </div>
         </div>
+        {earCopyStatus && (
+          <div className="yk-band" role="status" style={{ marginBottom: 8, fontSize: 12 }}>
+            {earCopyStatus}
+          </div>
+        )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {SONG_TEMPLATES.map((tpl) => {
-            const cur = earRatings[tpl.id] ?? { score: 0, note: '' };
+            const cur = earRatings[tpl.id] ?? emptyEarRating();
+            const isOpen = expandedEarTpl === tpl.id;
+            const ratedCount = EAR_CATEGORIES.filter((c) => cur.scores[c.key] > 0).length;
+            const avg =
+              ratedCount > 0
+                ? (
+                    EAR_CATEGORIES.reduce((acc, c) => acc + cur.scores[c.key], 0) / ratedCount
+                  ).toFixed(1)
+                : '–';
             return (
               <div
                 key={tpl.id}
                 className="yk-band"
-                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Button color="bua" onClick={() => onLoadTemplateAndPlay(tpl.id)} style={{ padding: '0 10px' }}>
-                    <IconPlay size={14} />
-                    <span className="mono">{tpl.id}</span>
-                  </Button>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{tpl.name} ({tpl.nameTh})</div>
-                    <div className="mono" style={{ fontSize: 11, color: 'var(--ink-700)' }}>
-                      {tpl.bpm} BPM • {tpl.keyRoot} {tpl.scale} • {tpl.detuneCents}c
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Button color="bua" onClick={() => onLoadTemplateAndPlay(tpl.id)} style={{ padding: '0 10px' }}>
+                      <IconPlay size={14} />
+                      <span className="mono">{tpl.id}</span>
+                    </Button>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{tpl.name} ({tpl.nameTh})</div>
+                      <div className="mono" style={{ fontSize: 11, color: 'var(--ink-700)' }}>
+                        {tpl.bpm} BPM • {tpl.keyRoot} {tpl.scale} • {tpl.detuneCents}c • เฉลี่ย {avg}/5
+                      </div>
                     </div>
                   </div>
+                  <Button
+                    pill
+                    color={isOpen ? 'anchan' : undefined}
+                    onClick={() => setExpandedEarTpl(isOpen ? null : tpl.id)}
+                  >
+                    {isOpen ? 'ซ่อนคะแนน' : `ให้คะแนน (${ratedCount}/6)`}
+                  </Button>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  {[1, 2, 3, 4, 5].map((sc) => (
-                    <Button
-                      key={sc}
-                      pill
-                      color={cur.score === sc ? 'chayen' : undefined}
-                      onClick={() =>
-                        setEarRatings((prev) => ({ ...prev, [tpl.id]: { ...cur, score: sc } }))
-                      }
-                      style={{ minWidth: 44, padding: 0, fontSize: 12 }}
+
+                {isOpen && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                        gap: 6,
+                      }}
                     >
-                      {sc}
-                    </Button>
-                  ))}
-                </div>
+                      {EAR_CATEGORIES.map((cat) => (
+                        <div
+                          key={cat.key}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 4,
+                            padding: '4px 6px',
+                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor: 'var(--kati-50)',
+                            border: '1px solid var(--kati-200)',
+                          }}
+                        >
+                          <span style={{ fontSize: 12, fontWeight: 700, minWidth: 44 }}>{cat.label}</span>
+                          <div style={{ display: 'flex', gap: 2 }}>
+                            {[1, 2, 3, 4, 5].map((sc) => (
+                              <Button
+                                key={sc}
+                                pill
+                                aria-label={`${tpl.id} ${cat.label} ${sc} คะแนน`}
+                                color={cur.scores[cat.key] === sc ? 'chayen' : undefined}
+                                onClick={() =>
+                                  setEarRatings((prev) => ({
+                                    ...prev,
+                                    [tpl.id]: {
+                                      ...cur,
+                                      scores: { ...cur.scores, [cat.key]: sc },
+                                    },
+                                  }))
+                                }
+                                style={{ minWidth: 44, minHeight: 44, padding: 0, fontSize: 12 }}
+                              >
+                                {sc}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      aria-label={`คอมเมนต์สำหรับ ${tpl.id}`}
+                      placeholder="จดจุดที่อยากปรับ เช่น กิ๊กเบาไป สตริงส์ชัดดี ฮุคเปิดสวย..."
+                      value={cur.comment}
+                      onChange={(e) =>
+                        setEarRatings((prev) => ({
+                          ...prev,
+                          [tpl.id]: { ...cur, comment: e.target.value },
+                        }))
+                      }
+                      style={{
+                        width: '100%',
+                        minHeight: 44,
+                        padding: '0 10px',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1.5px solid var(--kati-200)',
+                        backgroundColor: 'var(--kati-50)',
+                        color: 'var(--ink-900)',
+                        fontFamily: 'var(--font-sans)',
+                        fontSize: 13,
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             );
           })}

@@ -59,7 +59,7 @@ test.describe('M7 Full 5 Views, 13 Tools, Piano Roll, Undo/Redo & Bench (VIEW-01
     await page.getByRole('button', { name: 'มิกซ์', exact: true }).click();
     await page.getByRole('button', { name: 'ปรับเสียง' }).first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('button', { name: 'ปิดหน้าต่าง' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'ปิด', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
     // VIEW-05 Listen & PERF-12 /bench: run live in-browser WASM RTF benchmark
@@ -75,7 +75,7 @@ test.describe('M7 Full 5 Views, 13 Tools, Piano Roll, Undo/Redo & Bench (VIEW-01
     await page.getByPlaceholder('เช่น เวอร์ชันก่อนเปลี่ยนฮุค').fill('E2E Snapshot 1');
     await page.getByRole('button', { name: 'บันทึก Snapshot' }).click();
     await expect(page.getByText('E2E Snapshot 1')).toBeVisible();
-    await page.getByRole('button', { name: 'ปิดหน้าต่าง' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'ปิด', exact: true }).click();
 
     // TOOL-12 Command Palette via Ctrl+K
     await page.keyboard.press('Control+k');

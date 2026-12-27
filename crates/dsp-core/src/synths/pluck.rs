@@ -324,11 +324,21 @@ impl NeptunesPluckClavEngine {
         let use_hammer_drive = (mask & 4) != 0;
         let mode = self.params.mode;
 
+        let mut voice_pan_l = [0.7071_f32; MAX_PLUCK_VOICES];
+        let mut voice_pan_r = [0.7071_f32; MAX_PLUCK_VOICES];
+        for (vi, v) in self.voices.iter().enumerate() {
+            if v.active {
+                let (pl, pr) = equal_power_pan(v.pan);
+                voice_pan_l[vi] = pl;
+                voice_pan_r[vi] = pr;
+            }
+        }
+
         for i in 0..n {
             let mut sum_l = 0.0_f32;
             let mut sum_r = 0.0_f32;
 
-            for v in &mut self.voices {
+            for (vi, v) in self.voices.iter_mut().enumerate() {
                 if !v.active {
                     continue;
                 }
@@ -403,10 +413,16 @@ impl NeptunesPluckClavEngine {
                         // Pitch scoop (-45 cents decaying rapidly in ~18 ms)
                         let scoop_cents = -45.0 * v.scoop_env;
                         v.scoop_env = flush_denormal(v.scoop_env * 0.996);
-                        let f = v.freq * det_exp2(scoop_cents / 1200.0);
+                        let f = if v.scoop_env > 1.0e-4 {
+                            v.freq * det_exp2(scoop_cents * (1.0 / 1200.0))
+                        } else {
+                            v.freq
+                        };
                         let inc1 = f * inv_sr;
-                        let inc2 = f * det_exp2(8.0 / 1200.0) * inv_sr;
-                        let inc3 = f * det_exp2(-8.0 / 1200.0) * inv_sr;
+                        const DETUNE_PLUS_8C: f32 = 1.0046317;
+                        const DETUNE_MINUS_8C: f32 = 0.9953896;
+                        let inc2 = inc1 * DETUNE_PLUS_8C;
+                        let inc3 = inc1 * DETUNE_MINUS_8C;
                         let mut raw = 0.0_f32;
                         if use_main {
                             raw += v.osc1.next(tables, WaveShape::Saw, inc1, 0.5) * 0.5;
@@ -415,9 +431,11 @@ impl NeptunesPluckClavEngine {
                             raw += v.osc2.next(tables, WaveShape::Saw, inc2, 0.5) * 0.3
                                 + v.osc3.next(tables, WaveShape::Saw, inc3, 0.5) * 0.3;
                         }
-                        let cut = (380.0 + (3200.0 + 4800.0 * self.params.brightness) * v.filt_env * v.vel)
-                            .clamp(250.0, 14_000.0);
-                        v.brass_filt.set(cut, 1.2);
+                        if (i & 7) == 0 {
+                            let cut = (380.0 + (3200.0 + 4800.0 * self.params.brightness) * v.filt_env * v.vel)
+                                .clamp(250.0, 14_000.0);
+                            v.brass_filt.set(cut, 1.2);
+                        }
                         sig = v.brass_filt.process(raw, SvfMode::Lowpass) * v.amp_env;
                         v.filt_env = flush_denormal(v.filt_env * v.filt_decay_coeff);
                     }
@@ -432,9 +450,8 @@ impl NeptunesPluckClavEngine {
                 }
 
                 let scaled = sig * vel_amp * 0.65;
-                let (pl, pr) = equal_power_pan(v.pan);
-                sum_l += scaled * pl;
-                sum_r += scaled * pr;
+                sum_l += scaled * voice_pan_l[vi];
+                sum_r += scaled * voice_pan_r[vi];
 
                 v.amp_env = flush_denormal(v.amp_env * v.decay_coeff);
                 if v.amp_env < 1.0e-4 {

@@ -5,7 +5,7 @@
 
 use crate::env::{Ahdsr, AhdsrParams};
 use crate::filter::{FormantBank, SvfMode, ZdfSvf};
-use crate::math::{det_sin, flush_denormal, midi_to_hz, Pcg32};
+use crate::math::{det_exp2, det_sin, flush_denormal, midi_to_hz, Pcg32};
 use crate::modulation::AnalogDrift;
 use crate::osc::{BandLimitedOsc, NoiseGen, WaveShape, WaveTables};
 use crate::voice::{equal_power_pan, NoteTrigger};
@@ -239,15 +239,41 @@ impl BalladStringsPadEngine {
         // Static section detune offsets in cents
         const DETUNE_OFFSETS: [f32; SECTION_OSCS] = [-11.5, -5.2, 0.0, 5.4, 11.8];
         let spread_scale = 0.35 + 0.85 * self.params.ensemble;
+        let mut osc_mults = [1.0_f32; SECTION_OSCS];
+        for k in 0..SECTION_OSCS {
+            osc_mults[k] = det_exp2((DETUNE_OFFSETS[k] * spread_scale) / 1200.0);
+        }
         let slow_hz = 0.45 + self.params.chorus_speed * 0.35; // ~0.6 Hz
         let fast_hz = 4.8 + self.params.chorus_speed * 2.4;   // ~6.0 Hz
+
+        // Precompute per-voice base_hz and equal-power pan once per block (zero powf/sin/cos in sample loop!)
+        let mut voice_base_hz = [0.0_f32; MAX_STR_VOICES];
+        let mut voice_pan_l = [0.7071_f32; MAX_STR_VOICES];
+        let mut voice_pan_r = [0.7071_f32; MAX_STR_VOICES];
+        for (vi, v) in self.voices.iter().enumerate() {
+            if v.active {
+                voice_base_hz[vi] = midi_to_hz(v.base_note, v.fine_cents + v.song_detune_cents);
+                let (pl, pr) = equal_power_pan(v.pan);
+                voice_pan_l[vi] = pl;
+                voice_pan_r[vi] = pr;
+            }
+        }
+        let drift_scale = 0.7 + 0.8 * self.params.lush_pad;
+        let shape_alt = if self.params.lush_pad > 0.5 {
+            WaveShape::Tri
+        } else {
+            WaveShape::Pulse
+        };
+        let use_all_saw = self.params.lush_pad < 0.35;
+        // ln(2) / 1200 for exact linear cent drift multiplier (error < 0.0002 cents for |drift| <= 3c)
+        const CENTS_TO_RATIO_SLOPE: f32 = 0.00057762265;
 
         for i in 0..n {
             let mut mono_sum = 0.0_f32;
             let mut dry_l = 0.0_f32;
             let mut dry_r = 0.0_f32;
 
-            for v in &mut self.voices {
+            for (vi, v) in self.voices.iter_mut().enumerate() {
                 if !v.active {
                     continue;
                 }
@@ -260,24 +286,16 @@ impl BalladStringsPadEngine {
 
                 let mut s = 0.0_f32;
                 if use_section {
-                    let shape_alt = if self.params.lush_pad > 0.5 {
-                        WaveShape::Tri
-                    } else {
-                        WaveShape::Pulse
-                    };
+                    let base_inc = voice_base_hz[vi] * inv_sr;
                     for k in 0..SECTION_OSCS {
-                        let drift_c = v.drifts[k].next(sr) * (0.7 + 0.8 * self.params.lush_pad);
-                        let cents = v.fine_cents
-                            + v.song_detune_cents
-                            + DETUNE_OFFSETS[k] * spread_scale
-                            + drift_c;
-                        let f = midi_to_hz(v.base_note, cents);
-                        let shape = if k == 2 || self.params.lush_pad < 0.35 {
+                        let drift_c = v.drifts[k].next(sr) * drift_scale;
+                        let inc = base_inc * osc_mults[k] * (1.0 + drift_c * CENTS_TO_RATIO_SLOPE);
+                        let shape = if k == 2 || use_all_saw {
                             WaveShape::Saw
                         } else {
                             shape_alt
                         };
-                        s += v.oscs[k].next(tables, shape, f * inv_sr, 0.32);
+                        s += v.oscs[k].next(tables, shape, inc, 0.32);
                     }
                     s *= 1.0 / SECTION_OSCS as f32;
                 }
@@ -294,9 +312,8 @@ impl BalladStringsPadEngine {
                 let swell = env * env;
                 let filtered = v.filt.process(s, SvfMode::Lowpass) * swell * (0.25 + 0.75 * v.vel) * 0.55;
                 mono_sum += filtered;
-                let (pl, pr) = equal_power_pan(v.pan);
-                dry_l += filtered * pl;
-                dry_r += filtered * pr;
+                dry_l += filtered * voice_pan_l[vi];
+                dry_r += filtered * voice_pan_r[vi];
             }
 
             // Shared body formant coloration (Layer 2)

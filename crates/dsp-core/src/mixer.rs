@@ -166,12 +166,19 @@ pub struct Compressor {
     env_db: f32,
     sc_hpf: ZdfSvf,
     pub last_gr_db: f32,
+    cached_atk_ms: f32,
+    cached_atk_c: f32,
+    cached_rel_ms: f32,
+    cached_rel_c: f32,
+    cached_sr: f32,
 }
 
 impl Compressor {
     pub fn new(sr: f32) -> Self {
         let mut sc_hpf = ZdfSvf::new(sr);
         sc_hpf.set(80.0, 0.7071);
+        let atk_c = 1.0 - det_exp(-1.0 / (10.0 * 0.001 * sr).max(1.0));
+        let rel_c = 1.0 - det_exp(-1.0 / (100.0 * 0.001 * sr).max(1.0));
         Self {
             enabled: false,
             threshold_db: -18.0,
@@ -188,6 +195,11 @@ impl Compressor {
             env_db: -120.0,
             sc_hpf,
             last_gr_db: 0.0,
+            cached_atk_ms: 10.0,
+            cached_atk_c: atk_c,
+            cached_rel_ms: 100.0,
+            cached_rel_c: rel_c,
+            cached_sr: sr,
         }
     }
 
@@ -230,28 +242,53 @@ impl Compressor {
             l.abs().max(r.abs())
         };
 
-        let in_db = 20.0 * det_raw.max(1e-6).log10();
-        let atk_c = 1.0 - det_exp(-1.0 / (self.attack_ms.clamp(0.1, 200.0) * 0.001 * sr).max(1.0));
-        let rel_ms = if self.auto_release {
-            (self.release_ms * (0.4 + 0.6 * (self.last_gr_db / 12.0).clamp(0.0, 1.0))).clamp(5.0, 2000.0)
+        let in_db = if det_raw <= 1e-6 {
+            -120.0
         } else {
-            self.release_ms.clamp(5.0, 2000.0)
+            20.0 * det_raw.log10()
         };
-        let rel_c = 1.0 - det_exp(-1.0 / (rel_ms * 0.001 * sr).max(1.0));
+
+        let sr_changed = sr != self.cached_sr;
+        if sr_changed {
+            self.cached_sr = sr;
+            self.cached_atk_ms = -1.0;
+            self.cached_rel_ms = -1.0;
+        }
+        if self.attack_ms != self.cached_atk_ms {
+            self.cached_atk_ms = self.attack_ms;
+            self.cached_atk_c = 1.0 - det_exp(-1.0 / (self.attack_ms.clamp(0.1, 200.0) * 0.001 * sr).max(1.0));
+        }
+        let rel_c = if self.auto_release {
+            let rel_ms = (self.release_ms * (0.4 + 0.6 * (self.last_gr_db / 12.0).clamp(0.0, 1.0))).clamp(5.0, 2000.0);
+            1.0 - det_exp(-1.0 / (rel_ms * 0.001 * sr).max(1.0))
+        } else {
+            if self.release_ms != self.cached_rel_ms {
+                self.cached_rel_ms = self.release_ms;
+                self.cached_rel_c = 1.0 - det_exp(-1.0 / (self.release_ms.clamp(5.0, 2000.0) * 0.001 * sr).max(1.0));
+            }
+            self.cached_rel_c
+        };
 
         if in_db > self.env_db {
-            self.env_db += (in_db - self.env_db) * atk_c;
+            self.env_db += (in_db - self.env_db) * self.cached_atk_c;
         } else {
             self.env_db += (in_db - self.env_db) * rel_c;
         }
 
         let gr_db = self.static_gr_db(self.env_db) + self.pump_depth * 6.0 * (self.env_db > self.threshold_db) as u8 as f32;
         self.last_gr_db = gr_db;
+        if gr_db <= 1e-5 && self.makeup_db.abs() <= 1e-5 {
+            return (l, r);
+        }
         let gain = db_to_lin(-gr_db + self.makeup_db);
         let wet_l = l * gain;
         let wet_r = r * gain;
         let m = self.mix.clamp(0.0, 1.0);
-        (l * (1.0 - m) + wet_l * m, r * (1.0 - m) + wet_r * m)
+        if m >= 0.9999 {
+            (wet_l, wet_r)
+        } else {
+            (l * (1.0 - m) + wet_l * m, r * (1.0 - m) + wet_r * m)
+        }
     }
 }
 
@@ -685,6 +722,8 @@ pub struct LinearReverbSend {
     damp_st: [f32; 4],
     hp_l: ZdfSvf,
     hp_r: ZdfSvf,
+    cached_decay_s: f32,
+    cached_gains: [f32; 4],
 }
 
 impl LinearReverbSend {
@@ -700,9 +739,15 @@ impl LinearReverbSend {
         let mut hp_r = ZdfSvf::new(sr);
         hp_l.set(160.0, 0.7071);
         hp_r.set(160.0, 0.7071);
+        let decay_s = 1.6_f32;
+        let mut cached_gains = [0.85_f32; 4];
+        for k in 0..4 {
+            let g = det_exp(-6.907755 * (lens[k] as f32) / (decay_s * sr));
+            cached_gains[k] = g.clamp(0.1, 0.985);
+        }
         Self {
             sample_rate: sr,
-            decay_s: 1.6,
+            decay_s,
             damping: 0.35,
             low_cut_hz: 160.0,
             pre_delay_ms: 14.0,
@@ -719,6 +764,8 @@ impl LinearReverbSend {
             damp_st: [0.0; 4],
             hp_l,
             hp_r,
+            cached_decay_s: decay_s,
+            cached_gains,
         }
     }
 
@@ -735,24 +782,38 @@ impl LinearReverbSend {
 
     #[inline]
     pub fn process(&mut self, in_l: f32, in_r: f32) -> (f32, f32) {
+        if self.decay_s != self.cached_decay_s {
+            self.cached_decay_s = self.decay_s;
+            let dec = self.decay_s.max(0.2) * self.sample_rate;
+            for k in 0..4 {
+                let g = det_exp(-6.907755 * (self.lines[k].len() as f32) / dec);
+                self.cached_gains[k] = g.clamp(0.1, 0.985);
+            }
+        }
         let pre_len = self.pre_l.len();
         let pd_samps = ((self.pre_delay_ms * 0.001 * self.sample_rate) as usize).min(pre_len - 1);
-        let r_idx = (self.pre_w + pre_len - pd_samps) % pre_len;
+        let r_idx = if self.pre_w >= pd_samps {
+            self.pre_w - pd_samps
+        } else {
+            self.pre_w + pre_len - pd_samps
+        };
         let xl = self.pre_l[r_idx];
         let xr = self.pre_r[r_idx];
         self.pre_l[self.pre_w] = in_l;
         self.pre_r[self.pre_w] = in_r;
-        self.pre_w = (self.pre_w + 1) % pre_len;
+        self.pre_w += 1;
+        if self.pre_w >= pre_len {
+            self.pre_w = 0;
+        }
 
         let mut d = [0.0_f32; 4];
         let damp = self.damping.clamp(0.05, 0.85);
+        let one_minus_damp = 1.0 - damp;
         for k in 0..4 {
             let raw = self.lines[k][self.ptrs[k]];
-            let lp = flush_denormal(raw * (1.0 - damp) + self.damp_st[k] * damp);
+            let lp = flush_denormal(raw * one_minus_damp + self.damp_st[k] * damp);
             self.damp_st[k] = lp;
-            // Gain per delay line for exact RT60 decay_s
-            let g = det_exp(-6.907755 * (self.lines[k].len() as f32) / (self.decay_s.max(0.2) * self.sample_rate));
-            d[k] = lp * g.clamp(0.1, 0.985);
+            d[k] = lp * self.cached_gains[k];
         }
 
         // Orthogonal 4x4 Hadamard feedback matrix (energy-preserving & strictly linear!)

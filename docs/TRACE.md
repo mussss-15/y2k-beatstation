@@ -22,19 +22,19 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | ARC-10 | `crates/dsp-core/src/lib.rs`, `crates/dsp-core/src/math.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
 | ARC-11 | `apps/web/src/state/project-store.ts` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
 | ARC-12 | `packages/contracts/src/project.ts` | `packages/contracts/src/project.test.ts` | `docs/EVIDENCE/M0.md` | pass |
-| PERF-01 | - | - | - | todo |
-| PERF-02 | - | - | - | todo |
-| PERF-03 | - | - | - | todo |
-| PERF-04 | - | - | - | todo |
-| PERF-05 | - | - | - | todo |
-| PERF-06 | - | - | - | todo |
-| PERF-07 | - | - | - | todo |
-| PERF-08 | - | - | - | todo |
-| PERF-09 | - | - | - | todo |
-| PERF-10 | - | - | - | todo |
-| PERF-11 | - | - | - | todo |
+| PERF-01 | `crates/dsp-core/src/synths/strings.rs`, `crates/dsp-core/src/synths/ep.rs`, `crates/dsp-core/src/synths/pluck.rs`, `crates/dsp-core/src/mixer.rs`, `crates/dsp-core/src/master.rs` | `qa/bench.ts`, `qa/bench.mjs` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-02 | `packages/exporter/src/export-pipeline.ts`, `crates/dsp-core/src/lib.rs` | `qa/bench.ts`, `qa/bench.mjs` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-03 | `packages/exporter/src/export-pipeline.ts`, `packages/exporter/src/zip64.ts` | `qa/bench.ts`, `qa/bench.mjs` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-04 | `packages/exporter/src/export-pipeline.ts`, `packages/exporter/src/zip64.ts` | `qa/bench.ts`, `qa/bench.mjs` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-05 | `.size-limit.json`, `apps/web/vite.config.ts` | `.size-limit.json` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-06 | `apps/web/src/main.tsx`, `apps/web/index.html` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-07 | `apps/web/src/main.tsx`, `packages/ui-kit/src/theme.css` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-08 | `apps/web/src/audio/live-engine.ts`, `apps/web/src/App.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-09 | `packages/ui-kit/src/theme.css`, `apps/web/src/App.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-10 | `packages/music-engine/src/index.ts`, `packages/presets/src/index.ts` | `qa/bench.ts`, `qa/bench.mjs` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
+| PERF-11 | `crates/dsp-core/src/lib.rs`, `packages/audio-engine/src/wasm-host.ts` | `qa/bench.ts`, `qa/bench.mjs` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
 | PERF-12 | `apps/web/src/views/ListenView.tsx`, `apps/web/src/App.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
-| PERF-13 | - | - | - | todo |
+| PERF-13 | `apps/web/src/audio/live-engine.ts`, `apps/web/src/App.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/PERFORMANCE.md`, `docs/EVIDENCE/M10.md` | pass |
 | M0-01 | `package.json`, `pnpm-workspace.yaml`, `.github/workflows/ci.yml`, `.size-limit.json`, `.agents/environment.json` | `scripts/trace-check.mjs`, `scripts/qa-nostub.mjs` | `docs/EVIDENCE/M0.md` | pass |
 | M0-02 | `crates/dsp-core/src/lib.rs`, `apps/web/public/worklet/dsp-processor.js`, `apps/web/src/workers/spike-worker.ts` | `qa/e2e/m0-spikes.spec.ts`, `packages/audio-engine/src/wasm-host.test.ts` | `docs/EVIDENCE/M0.md` | pass |
 | M0-03 | `apps/web/src/workers/spike-worker.ts`, `apps/web/src/App.tsx` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M0.md` | pass |
@@ -169,33 +169,33 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | SHT-01 | `packages/exporter/src/production-sheet.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
 | SHT-02 | `packages/exporter/src/production-sheet.ts` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
 | SHT-03 | `packages/exporter/src/production-sheet.ts`, `apps/web/src/components/ExportSheet.tsx` | `packages/exporter/src/m9-exporter.test.ts` | `docs/EVIDENCE/M9.md` | pass |
-| QA-01 | - | - | - | todo |
-| QA-02 | - | - | - | todo |
-| QA-03 | - | - | - | todo |
-| QA-04 | - | - | - | todo |
-| QA-05 | - | - | - | todo |
-| QA-06 | - | - | - | todo |
-| QA-07 | - | - | - | todo |
-| QA-08 | - | - | - | todo |
-| QA-09 | - | - | - | todo |
-| QA-10 | - | - | - | todo |
-| QA-11 | - | - | - | todo |
-| QA-13 | - | - | - | todo |
-| QA-12 | - | - | - | todo |
-| E2E-01 | - | - | - | todo |
-| E2E-02 | - | - | - | todo |
-| E2E-03 | - | - | - | todo |
-| E2E-04 | - | - | - | todo |
-| E2E-05 | - | - | - | todo |
-| E2E-06 | - | - | - | todo |
-| E2E-07 | - | - | - | todo |
-| SEC-01 | - | - | - | todo |
-| SEC-02 | - | - | - | todo |
-| EAR-01 | - | - | - | todo |
-| EAR-02 | - | - | - | todo |
-| EAR-03 | - | - | - | todo |
-| DOC-01 | - | - | - | todo |
-| DOC-02 | - | - | - | todo |
-| DOC-03 | - | - | - | todo |
-| LOOP-01 | - | - | - | todo |
-| LOOP-02 | - | - | - | todo |
+| QA-01 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-02 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-03 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-04 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-05 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-06 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-07 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-08 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-09 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-10 | `qa/audio-gate.ts`, `qa/golden-hashes.json` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-11 | `qa/audio-gate.ts`, `packages/audio-engine/src/synthetic-sf2-fixture.ts` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-13 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| QA-12 | `qa/audio-gate.ts`, `qa/audio-gate.mjs` | `qa/audio-gate.ts` | `docs/AUDIO_QA_REPORT.md`, `docs/EVIDENCE/M10.md` | pass |
+| E2E-01 | `qa/e2e/m10-gauntlet.spec.ts`, `playwright.config.ts` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/EVIDENCE/M10.md` | pass |
+| E2E-02 | `qa/e2e/m10-gauntlet.spec.ts`, `apps/web/src/App.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/EVIDENCE/M10.md` | pass |
+| E2E-03 | `qa/e2e/m10-gauntlet.spec.ts`, `apps/web/src/audio/live-engine.ts` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/EVIDENCE/M10.md` | pass |
+| E2E-04 | `qa/e2e/m10-gauntlet.spec.ts`, `packages/ui-kit/src/theme.css` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/UI_REVIEW.md`, `docs/EVIDENCE/M10.md` | pass |
+| E2E-05 | `qa/e2e/m10-gauntlet.spec.ts`, `packages/ui-kit/src/components.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/EVIDENCE/M10.md` | pass |
+| E2E-06 | `packages/ui-kit/src/theme.css`, `apps/web/src/App.tsx`, `apps/web/src/views/NotesView.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/UI_REVIEW.md`, `docs/EVIDENCE/M10.md` | pass |
+| E2E-07 | `qa/e2e/m10-gauntlet.spec.ts` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/EVIDENCE/M10.md` | pass |
+| SEC-01 | `apps/web/src/state/project-store.ts`, `apps/web/index.html` | `apps/web/src/state/m10-security.test.ts` | `docs/LICENSES.md`, `docs/EVIDENCE/M10.md` | pass |
+| SEC-02 | `docs/LICENSES.md` | `scripts/trace-check.mjs` | `docs/LICENSES.md`, `docs/EVIDENCE/M10.md` | pass |
+| EAR-01 | `apps/web/src/views/ListenView.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/AUDIO_QA_REPORT.md` (รอหูคน) | blocked |
+| EAR-02 | `packages/exporter/src/export-pipeline.ts` | `qa/audio-gate.ts` | `docs/USER_GUIDE_TH.md` (รอหูคน) | blocked |
+| EAR-03 | `docs/USER_GUIDE_TH.md` | - | `docs/USER_GUIDE_TH.md` (รอหูคน) | blocked |
+| DOC-01 | `README.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M10.md` | pass |
+| DOC-02 | `docs/USER_GUIDE_TH.md` | `scripts/trace-check.mjs` | `docs/EVIDENCE/M10.md` | pass |
+| DOC-03 | `apps/web/src/components/HelpSheet.tsx`, `apps/web/src/App.tsx` | `qa/e2e/m10-gauntlet.spec.ts` | `docs/EVIDENCE/M10.md` | pass |
+| LOOP-01 | - | - | ตัดออกตามคำสั่งผู้ใช้ | todo |
+| LOOP-02 | - | - | ตัดออกตามคำสั่งผู้ใช้ | todo |

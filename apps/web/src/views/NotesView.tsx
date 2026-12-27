@@ -437,11 +437,11 @@ export function NotesView({ project, uiMode, onCommitProject }: NotesViewProps) 
 
         {/* TOOL-04 Advanced Step Controls: Probability, Ratchet, Conditional, Nudge, Polymeter, Euclidean */}
         <div className="yk-band" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 12 }}>
-          <label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             Prob {Math.round(stepProb * 100)}%
             <input type="range" min={10} max={100} value={Math.round(stepProb * 100)} onChange={(e) => setStepProb(Number(e.target.value) / 100)} />
           </label>
-          <label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             Ratchet
             <select value={stepRatchet} onChange={(e) => setStepRatchet(Number(e.target.value))}>
               <option value={1}>1x</option>

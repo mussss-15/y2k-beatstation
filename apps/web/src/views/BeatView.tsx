@@ -495,6 +495,7 @@ export function BeatView({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
           <Knob
             label="BPM"
+            tooltip="หมุนแล้วจังหวะทั้งเพลงช้าลงหรือเร็วขึ้นทันที"
             value={project.bpm}
             min={65}
             max={145}
@@ -506,6 +507,7 @@ export function BeatView({
           />
           <Knob
             label="Detune"
+            tooltip="หมุนแล้วขยับจูนทั้งเพลงทีละเซนต์ (-50c ถึง +50c) ให้ได้ฟีลเทปหรือ 432 Hz"
             value={project.detuneCents}
             min={-50}
             max={50}
@@ -524,6 +526,7 @@ export function BeatView({
           />
           <Knob
             label="Swing"
+            tooltip="หมุนเพิ่มแล้วจังหวะรองจะโยกหน่วงขึ้นแบบกรูฟ R&B / Hip-Hop ยุค 2000"
             value={project.swingPercent}
             min={0}
             max={35}
@@ -592,17 +595,18 @@ export function BeatView({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 12, paddingTop: 10, borderTop: '1.5px solid var(--kati-200)' }}>
           {(
             [
-              { key: 'warmth', label: 'ความอุ่น', color: 'som' },
-              { key: 'bounce', label: 'ความเด้ง', color: 'chayen' },
-              { key: 'density', label: 'ความแน่น', color: 'daeng' },
-              { key: 'laidBack', label: 'ความหน่วง', color: 'bua' },
-              { key: 'wetness', label: 'บรรยากาศ', color: 'fa' },
-              { key: 'complexity', label: 'ลูกเล่น', color: 'pueak' },
+              { key: 'warmth', label: 'ความอุ่น', color: 'som', tip: 'หมุนขึ้นแล้วเนื้อเสียงอุ่นหนา ลดแหลมคมแบบเทปอนาล็อก' },
+              { key: 'bounce', label: 'ความเด้ง', color: 'chayen', tip: 'หมุนขึ้นแล้วกรูฟกลองกับเบสเด้งกระชับขึ้น' },
+              { key: 'density', label: 'ความแน่น', color: 'daeng', tip: 'หมุนขึ้นแล้วเติมเลเยอร์เครื่องดนตรีและแรงตีกลองให้เต็มขึ้น' },
+              { key: 'laidBack', label: 'ความหน่วง', color: 'bua', tip: 'หมุนขึ้นแล้วสแนร์กับคอร์ดดึงหลังจังหวะแบบสบายๆ' },
+              { key: 'wetness', label: 'บรรยากาศ', color: 'fa', tip: 'หมุนขึ้นแล้วเพิ่มเสียงก้องห้อง (Reverb) กับดีเลย์ให้กว้างขึ้น' },
+              { key: 'complexity', label: 'ลูกเล่น', color: 'pueak', tip: 'หมุนขึ้นแล้วเพิ่มโน้ตส่ง ทรานซิชัน และคอร์ดสีสันมากขึ้น' },
             ] as const
           ).map((sl) => (
             <Knob
               key={sl.key}
               label={sl.label}
+              tooltip={sl.tip}
               value={sliders[sl.key]}
               min={0}
               max={1}

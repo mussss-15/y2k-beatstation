@@ -51,8 +51,17 @@ if (!rootEl) {
   throw new Error('Root element #root not found');
 }
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// PERF-07: hold the first paint until the UI fonts are ready (max 1.2 s) so the font swap cannot reflow the layout
+const FONT_FACES = ['600 16px Anuphan', '700 16px Anuphan', '400 14px "IBM Plex Sans Thai"', '600 14px "IBM Plex Sans Thai"', '600 12px "IBM Plex Mono"'];
+const fontsReady = Promise.all(FONT_FACES.map((face) => document.fonts.load(face, 'กขค Aa0').catch(() => [])));
+const fontTimeout = new Promise<void>((resolve) => {
+  window.setTimeout(resolve, 1200);
+});
+
+void Promise.race([fontsReady.then(() => undefined), fontTimeout]).then(() => {
+  createRoot(rootEl).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

@@ -308,6 +308,7 @@ export function MixView({
               />
               <Knob
                 label="Pan"
+                tooltip="หมุนซ้ายหรือขวาเพื่อวางตำแหน่งเครื่องดนตรีในเวทีสเตอริโอ"
                 value={tr.pan}
                 min={-1}
                 max={1}
@@ -375,6 +376,7 @@ export function MixView({
           </select>
           <Knob
             label="Drum Tune"
+            tooltip="หมุนเพื่อปรับระดับเสียงกิ๊กให้ต่ำแน่นหรือกระชับสูงขึ้น"
             value={drumMacroTune}
             min={0}
             max={1}
@@ -387,6 +389,7 @@ export function MixView({
           />
           <Knob
             label="Drum Punch"
+            tooltip="หมุนเพิ่มแล้วหัวเสียงกิ๊กกับสแนร์จะกระแทกชัดขึ้น"
             value={drumMacroPunch}
             min={0}
             max={1}
@@ -513,6 +516,7 @@ export function MixView({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               <Knob
                 label="Send Reverb"
+                tooltip="หมุนขึ้นเพื่อส่งเสียงแทร็กนี้เข้าห้องก้อง (Reverb) ให้มีมิติลึกขึ้น"
                 value={inspectedTrack.sendA}
                 min={0}
                 max={1}
@@ -523,6 +527,7 @@ export function MixView({
               />
               <Knob
                 label="Send Delay"
+                tooltip="หมุนขึ้นเพื่อเติมหางเสียงสะท้อนตามจังหวะ 1/8 dotted"
                 value={inspectedTrack.sendB}
                 min={0}
                 max={1}
@@ -544,6 +549,7 @@ export function MixView({
                 </label>
                 <Knob
                   label="Color Amt"
+                  tooltip="หมุนขึ้นเพื่อเติมสีสันของเอฟเฟกต์ที่เลือกใน Color Rack (เทป/ไวนิล/คอรัส)"
                   value={colorAmt0}
                   min={0}
                   max={1}

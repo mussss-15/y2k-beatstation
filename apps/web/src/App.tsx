@@ -28,6 +28,7 @@ import {
 import { liveAudioEngine, type LiveMeterSnapshot } from './audio/live-engine.js';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette.js';
 import { ExportSheet } from './components/ExportSheet.js';
+import { HelpSheet } from './components/HelpSheet.js';
 import { SoundLab } from './SoundLab.js';
 import {
   decodeProjectShareFragment,
@@ -184,7 +185,9 @@ export function App() {
   });
   const [tipDismissed, setTipDismissed] = useState(false);
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
+  const [helpSheetOpen, setHelpSheetOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [suggestFreeze, setSuggestFreeze] = useState(false);
   const [waitingSw, setWaitingSw] = useState<ServiceWorker | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [canUndo, setCanUndo] = useState(false);
@@ -354,6 +357,7 @@ export function App() {
     const unsubMeter = liveAudioEngine.onMeter(setMeter);
     const unsubState = liveAudioEngine.onState((s) => {
       setPlaying(s.playing);
+      setSuggestFreeze(s.suggestFreeze);
       if (s.error) setStatusNote(s.error);
     });
     return () => {
@@ -537,6 +541,7 @@ export function App() {
       { id: 'mode', titleTh: `สลับโหมดเป็น ${uiMode === 'simple' ? 'Pro' : 'Simple'}`, run: () => setUiMode((m) => (m === 'simple' ? 'pro' : 'simple')) },
       { id: 'theme', titleTh: 'สลับธีมกะทิ / กลางคืน', run: toggleTheme },
       { id: 'export', titleTh: 'เปิดหน้าส่งออกและสำรองโปรเจกต์', run: () => setExportSheetOpen(true) },
+      { id: 'help', titleTh: 'เปิดคู่มือในแอป (หมุนแล้วได้ยินอะไร)', shortcut: '?', run: () => setHelpSheetOpen(true) },
       {
         id: 'ui_kit',
         titleTh: 'เปิดหน้า UI Kit (/ui)',
@@ -589,16 +594,23 @@ export function App() {
                 สตูดิโอทำบีทยุค 2000 ออฟไลน์ — เลือกแนวแล้วกดสร้างบีทได้ทันที
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
               <Button aria-label="สลับธีม" onClick={toggleTheme} style={{ padding: '0 10px' }}>
                 {theme === 'kati' ? <IconMoon /> : <IconSun />}
+              </Button>
+              <Button
+                data-testid="help-open-btn"
+                onClick={() => setHelpSheetOpen(true)}
+                style={{ padding: '0 10px', fontSize: 13, whiteSpace: 'nowrap' }}
+              >
+                คู่มือ
               </Button>
               <Button
                 onClick={() => {
                   window.location.hash = '#/ui';
                   setRoute('ui');
                 }}
-                style={{ padding: '0 10px', fontSize: 13 }}
+                style={{ padding: '0 10px', fontSize: 13, whiteSpace: 'nowrap' }}
               >
                 UI Kit
               </Button>
@@ -659,8 +671,9 @@ export function App() {
                     </div>
                     <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>{card.descTh}</div>
                   </div>
-                  <div className="mono" style={{ fontSize: 12, fontWeight: 600 }}>
-                    {card.titleEn} • {card.bpmRange}
+                  <div className="mono" style={{ fontSize: 12, fontWeight: 600, display: 'flex', flexWrap: 'wrap', columnGap: 4 }}>
+                    <span>{card.titleEn}</span>
+                    <span style={{ whiteSpace: 'nowrap' }}>• {card.bpmRange}</span>
                   </div>
                 </button>
               );
@@ -723,6 +736,7 @@ export function App() {
             </div>
           </section>
         </div>
+        <HelpSheet open={helpSheetOpen} onClose={() => setHelpSheetOpen(false)} />
       </div>
     );
   }
@@ -732,14 +746,14 @@ export function App() {
     <div className="yk-shell" data-testid="studio-shell">
       {/* Row 1: 48px Header */}
       <header className="yk-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, overflow: 'hidden' }}>
           <Button
             aria-label="กลับหน้าเลือกแนว"
             onClick={() => {
               liveAudioEngine.stop();
               setProject(null);
             }}
-            style={{ minWidth: 44, padding: '0 8px' }}
+            style={{ minWidth: 44, padding: '0 8px', flexShrink: 0 }}
           >
             &lt;
           </Button>
@@ -751,13 +765,14 @@ export function App() {
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
+              minWidth: 0,
             }}
           >
             {project.title}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
           <Button
             data-testid="undo-btn"
             aria-label="Undo"
@@ -822,8 +837,29 @@ export function App() {
               <span style={{ fontSize: 12, color: 'var(--ink-700)' }}>
                 {autosaveStatus} • กด Ctrl+K เปิด Command Palette หรือพิมพ์ A–K เล่นโน้ตสด
               </span>
-              <Button onClick={() => setTipDismissed(true)} style={{ padding: '0 10px', fontSize: 12 }}>
-                ปิด
+              <div style={{ display: 'flex', gap: 4 }}>
+                <Button
+                  data-testid="studio-help-btn"
+                  color="pueak"
+                  onClick={() => setHelpSheetOpen(true)}
+                  style={{ padding: '0 10px', fontSize: 12 }}
+                >
+                  คู่มือ
+                </Button>
+                <Button onClick={() => setTipDismissed(true)} style={{ padding: '0 10px', fontSize: 12 }}>
+                  ปิด
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {suggestFreeze && (
+            <div className="yk-band" role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-700)' }}>
+                โหมดประหยัดเครื่อง (PERF-13): แนะนำให้พักแทร็กที่ไม่ได้แก้ระหว่างเล่นสด — ตอนส่งออกยังใช้โหมด HQ เต็มคุณภาพเสมอ
+              </span>
+              <Button onClick={() => setSuggestFreeze(false)} style={{ padding: '0 10px', fontSize: 12 }}>
+                รับทราบ
               </Button>
             </div>
           )}
@@ -892,7 +928,7 @@ export function App() {
             aria-label={playing ? 'หยุดเล่น' : 'เล่น'}
           >
             {playing ? <IconStop /> : <IconPlay />}
-            <span>{playing ? 'หยุด' : 'เล่น'}</span>
+            <span>{playing ? 'หยุดเล่น' : 'เล่น'}</span>
           </Button>
           <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
             <span className="mono" style={{ fontSize: 14, fontWeight: 700 }}>
@@ -948,6 +984,7 @@ export function App() {
         onStatusMessage={setStatusNote}
       />
 
+      <HelpSheet open={helpSheetOpen} onClose={() => setHelpSheetOpen(false)} />
       <CommandPalette open={paletteOpen} commands={paletteCommands} onClose={() => setPaletteOpen(false)} />
     </div>
   );

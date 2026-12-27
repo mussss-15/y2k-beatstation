@@ -168,10 +168,17 @@ export function exportProjectJson(project: ProjectV1): string {
   return JSON.stringify(project, null, 2);
 }
 
+const MAX_PROJECT_JSON_BYTES = 16 * 1024 * 1024;
+const MAX_ZIP_EXTRACT_BYTES = 128 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 512;
+
 /**
- * PRJ-03: Parse and validate `.y2kproj.json`.
+ * PRJ-03 / SEC-01: Parse and validate `.y2kproj.json` with size cap and schema check.
  */
 export function importProjectJson(raw: string): ProjectV1 {
+  if (raw.length > MAX_PROJECT_JSON_BYTES) {
+    throw new Error(`Project JSON exceeds ${MAX_PROJECT_JSON_BYTES} byte safety limit (SEC-01)`);
+  }
   const parsed: unknown = JSON.parse(raw);
   return parseAndMigrateProject(parsed);
 }
@@ -215,9 +222,13 @@ export async function exportProjectPack(
 }
 
 /**
- * Minimal standards-compliant ZIP/ZIP64 STORE reader using Central Directory records (PRJ-03).
+ * Minimal standards-compliant ZIP/ZIP64 STORE reader using Central Directory records (PRJ-03, SEC-01).
+ * Guards against ZIP bombs (entry count, uncompressed total size, out-of-bounds slices) and path traversal.
  */
 export function parseZipStoreEntries(zipBytes: Uint8Array): Map<string, Uint8Array> {
+  if (zipBytes.byteLength > MAX_ZIP_EXTRACT_BYTES) {
+    throw new Error(`.y2kpack exceeds ${MAX_ZIP_EXTRACT_BYTES} byte safety cap (SEC-01)`);
+  }
   const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
   const dec = new TextDecoder();
   const entries = new Map<string, Uint8Array>();
@@ -247,6 +258,11 @@ export function parseZipStoreEntries(zipBytes: Uint8Array): Map<string, Uint8Arr
     }
   }
 
+  if (cdCount > MAX_ZIP_ENTRIES) {
+    throw new Error(`.y2kpack entry count ${cdCount} exceeds limit ${MAX_ZIP_ENTRIES} (SEC-01)`);
+  }
+
+  let totalExtractedBytes = 0;
   let pos = cdOffset;
   for (let idx = 0; idx < cdCount; idx += 1) {
     if (pos + 46 > zipBytes.byteLength || view.getUint32(pos, true) !== 0x02014b50) {
@@ -264,6 +280,9 @@ export function parseZipStoreEntries(zipBytes: Uint8Array): Map<string, Uint8Arr
     let localOff = view.getUint32(pos + 42, true);
 
     const name = dec.decode(zipBytes.subarray(pos + 46, pos + 46 + nameLen));
+    if (!name || name.startsWith('/') || name.includes('..') || name.includes('\\')) {
+      throw new Error(`Unsafe archive entry path rejected: ${name} (SEC-01)`);
+    }
     const extraStart = pos + 46 + nameLen;
     const extraEnd = extraStart + extraLen;
 
@@ -290,6 +309,14 @@ export function parseZipStoreEntries(zipBytes: Uint8Array): Map<string, Uint8Arr
       ep += dataSize;
     }
 
+    if (compSize !== uncompSize || compSize < 0) {
+      throw new Error(`Corrupt STORE size mismatch for ${name} (SEC-01)`);
+    }
+    totalExtractedBytes += uncompSize;
+    if (totalExtractedBytes > MAX_ZIP_EXTRACT_BYTES) {
+      throw new Error(`.y2kpack uncompressed size exceeds ${MAX_ZIP_EXTRACT_BYTES} byte cap (SEC-01)`);
+    }
+
     // Read Local File Header to locate actual payload bytes
     if (localOff + 30 > zipBytes.byteLength || view.getUint32(localOff, true) !== 0x04034b50) {
       throw new Error(`Invalid local file header for ${name}`);
@@ -297,6 +324,9 @@ export function parseZipStoreEntries(zipBytes: Uint8Array): Map<string, Uint8Arr
     const lfhNameLen = view.getUint16(localOff + 26, true);
     const lfhExtraLen = view.getUint16(localOff + 28, true);
     const dataStart = localOff + 30 + lfhNameLen + lfhExtraLen;
+    if (dataStart + compSize > zipBytes.byteLength) {
+      throw new Error(`Out-of-bounds payload slice for ${name} (SEC-01)`);
+    }
     entries.set(name, zipBytes.slice(dataStart, dataStart + compSize));
 
     pos = extraEnd + commentLen;

@@ -473,7 +473,7 @@ export function Pad({ label, subLabel, color, striped = false, onTrigger, onRele
     >
       <span style={{ fontSize: 13 }}>{label}</span>
       {subLabel && (
-        <span className="mono" style={{ fontSize: 11, opacity: 0.85 }}>
+        <span className="mono" style={{ fontSize: 11 }}>
           {subLabel}
         </span>
       )}
@@ -682,7 +682,7 @@ export function BottomSheet({ open, title, initialDetent = 'half', onClose, chil
                 {d === 'peek' ? 'เล็ก' : d === 'half' ? 'กลาง' : 'เต็ม'}
               </Button>
             ))}
-            <Button onClick={onClose} aria-label="ปิดหน้าต่าง" style={{ minHeight: 44 }}>
+            <Button onClick={onClose} style={{ minHeight: 44 }}>
               ปิด
             </Button>
           </div>

@@ -273,11 +273,21 @@ impl VintageEPEngine {
         let use_click_bark = (mask & 4) != 0;
         let wurli = self.params.wurli_mode;
 
+        let mut voice_pan_l = [0.7071_f32; MAX_EP_VOICES];
+        let mut voice_pan_r = [0.7071_f32; MAX_EP_VOICES];
+        for (vi, v) in self.voices.iter().enumerate() {
+            if v.active {
+                let (pl, pr) = equal_power_pan(v.pan);
+                voice_pan_l[vi] = pl;
+                voice_pan_r[vi] = pr;
+            }
+        }
+
         for i in 0..n {
             let mut sum_l = 0.0_f32;
             let mut sum_r = 0.0_f32;
 
-            for v in &mut self.voices {
+            for (vi, v) in self.voices.iter_mut().enumerate() {
                 if !v.active {
                     continue;
                 }
@@ -309,50 +319,64 @@ impl VintageEPEngine {
                 }
 
                 // Layer 1: 1:14 Tine + inharmonic bell partials (2.76x, 5.4x, 8.9x), velocity-sensitive
-                if use_tine {
+                if use_tine && (v.tine_env > 1.0e-5 || v.bell_env > 1.0e-5) {
                     let vel_bright = v.vel * v.vel * v.vel; // strong brightness scaling for 30->120 centroid lift
-                    let tine_freq = v.freq * 14.0;
-                    let tine_gain = if tine_freq < sr * 0.44 {
-                        self.params.tine * (0.015 + 0.65 * vel_bright)
+                    let tine = if v.tine_env > 1.0e-5 {
+                        let tine_freq = v.freq * 14.0;
+                        let tine_gain = if tine_freq < sr * 0.44 {
+                            self.params.tine * (0.015 + 0.65 * vel_bright)
+                        } else {
+                            0.0
+                        };
+                        let t = if tine_gain > 0.0 {
+                            det_sin(v.tine_phase) * v.tine_env * tine_gain
+                        } else {
+                            0.0
+                        };
+                        v.tine_phase += (tine_freq * inv_sr).min(0.45);
+                        if v.tine_phase >= 1.0 {
+                            v.tine_phase -= v.tine_phase.floor();
+                        }
+                        t
                     } else {
                         0.0
                     };
-                    let tine = det_sin(v.tine_phase) * v.tine_env * tine_gain;
-                    v.tine_phase += (tine_freq * inv_sr).min(0.45);
-                    if v.tine_phase >= 1.0 {
-                        v.tine_phase -= v.tine_phase.floor();
-                    }
 
-                    let b1 = if v.freq * 2.76 < sr * 0.44 {
-                        det_sin(v.bell_p1) * 0.55
+                    let bell = if v.bell_env > 1.0e-5 {
+                        let b1 = if v.freq * 2.76 < sr * 0.44 {
+                            det_sin(v.bell_p1) * 0.55
+                        } else {
+                            0.0
+                        };
+                        let b2 = if v.freq * 5.40 < sr * 0.44 {
+                            det_sin(v.bell_p2) * 0.30
+                        } else {
+                            0.0
+                        };
+                        let b3 = if v.freq * 8.90 < sr * 0.44 {
+                            det_sin(v.bell_p3) * 0.15
+                        } else {
+                            0.0
+                        };
+                        v.bell_p1 += (v.freq * 2.76 * inv_sr).min(0.45);
+                        v.bell_p2 += (v.freq * 5.40 * inv_sr).min(0.45);
+                        v.bell_p3 += (v.freq * 8.90 * inv_sr).min(0.45);
+                        if v.bell_p1 >= 1.0 {
+                            v.bell_p1 -= v.bell_p1.floor();
+                        }
+                        if v.bell_p2 >= 1.0 {
+                            v.bell_p2 -= v.bell_p2.floor();
+                        }
+                        if v.bell_p3 >= 1.0 {
+                            v.bell_p3 -= v.bell_p3.floor();
+                        }
+                        let bell_gain = self.params.bell * (0.01 + 0.55 * vel_bright);
+                        (b1 + b2 + b3) * v.bell_env * bell_gain
                     } else {
                         0.0
                     };
-                    let b2 = if v.freq * 5.40 < sr * 0.44 {
-                        det_sin(v.bell_p2) * 0.30
-                    } else {
-                        0.0
-                    };
-                    let b3 = if v.freq * 8.90 < sr * 0.44 {
-                        det_sin(v.bell_p3) * 0.15
-                    } else {
-                        0.0
-                    };
-                    v.bell_p1 += (v.freq * 2.76 * inv_sr).min(0.45);
-                    v.bell_p2 += (v.freq * 5.40 * inv_sr).min(0.45);
-                    v.bell_p3 += (v.freq * 8.90 * inv_sr).min(0.45);
-                    if v.bell_p1 >= 1.0 {
-                        v.bell_p1 -= v.bell_p1.floor();
-                    }
-                    if v.bell_p2 >= 1.0 {
-                        v.bell_p2 -= v.bell_p2.floor();
-                    }
-                    if v.bell_p3 >= 1.0 {
-                        v.bell_p3 -= v.bell_p3.floor();
-                    }
 
-                    let bell_gain = self.params.bell * (0.01 + 0.55 * vel_bright);
-                    sig += (tine + (b1 + b2 + b3) * v.bell_env * bell_gain) * v.attack_env;
+                    sig += (tine + bell) * v.attack_env;
                 }
 
                 // Layer 2: Key-click noise burst + key-off damper thunk
@@ -375,9 +399,8 @@ impl VintageEPEngine {
                 }
 
                 let scaled = sig * vel_amp * 0.45;
-                let (pl, pr) = equal_power_pan(v.pan);
-                sum_l += scaled * pl;
-                sum_r += scaled * pr;
+                sum_l += scaled * voice_pan_l[vi];
+                sum_r += scaled * voice_pan_r[vi];
 
                 // Advance envelopes
                 let decay_mult = if v.released {

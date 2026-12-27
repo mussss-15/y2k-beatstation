@@ -422,6 +422,7 @@ export function ArrangeView({ project, uiMode, onCommitProject }: ArrangeViewPro
             <Knob
               key={label}
               label={label}
+              tooltip={`หมุนเพื่อปรับมาโคร ${label} แบบเรียลไทม์และบันทึกลง Automation`}
               value={macroValues[idx] ?? 0.5}
               min={0}
               max={1}
