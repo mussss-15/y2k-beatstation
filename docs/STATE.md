@@ -2,7 +2,7 @@
 
 - **Active Branch**: `feat/v1` (Draft PR #1 -> `main`; never push to `main`)
 - **Live Pages**: https://mussss-15.github.io/y2k-beatstation/
-- **Trace Status**: `106 / 195 REQ-IDs pass` (`0 blocked`)
+- **Trace Status**: `131 / 195 REQ-IDs pass` (`0 blocked`)
 - **Thresholds**: `qa/thresholds.json` locked (`"locked": true`)
 
 ## Completed Milestones
@@ -12,13 +12,13 @@
 - **M3 (`da6d905`)**: 16-Track Mixer, Color Rack, Master BS.1770/True-Peak, ffmpeg parity <= 0.2 LU, single-pass 16-stem null <= -80 dBFS, Mix Doctor (`MIX-01..08`, `MST-01..06`, `ARC-06..07`).
 - **M4 (`e582c64`)**: Pure TS `music-engine` (`HAR-01..05`, `MEL-01..03`, `BAS-01`, `DRM-01`, `GRV-01..03`, `GEN-01..03`, `ARR-01..06`), T01 64-bar option (`docs/REFERENCE_T01.md`), T02 strings lead (`ADR-002`), T12 key lift, 200-seed sweep.
 - **M5 (`6755a1f`)**: Full preset library (12/36/8/16/24), `PRE-01..07`, `PERF-02` (5.28x–6.77x RT across all 12 full 88-bar template WAVs).
-- **M6 (in commit)**: "Kati & Lukchup" UI Kit (`UI-01..05`), self-hosted Thai/Latin subset fonts, `/ui` showcase, `LiveAudioEngine` with iOS audioSession + AudioContext recovery & playhead restore (`MOB-08`), offline SW prompt-before-reload (`MOB-09`), mobile-first 390x844 shell verified 10/10 across all 5 Playwright profiles (`MOB-01..03`, `MOB-05..11`).
+- **M6 (`e2e4a56`)**: "Kati & Lukchup" UI Kit (`UI-01..05`), self-hosted Thai/Latin fonts, `/ui` showcase, `LiveAudioEngine` iOS recovery (`MOB-08`), offline SW (`MOB-09`), mobile-first 390x844 shell verified across 5 profiles.
+- **M7 (in commit)**: All 5 Core Views (`VIEW-01..05`), all 13 Beat Tools (`TOOL-01..13`), Canvas Piano Roll (`MOB-04`), 500-action Undo/Redo + IndexedDB/Snapshots + `.y2kproj.json`/`.y2kpack` PCM-hash round-trip + `#share=` URL link (`PRJ-01..04`), Worker pool (`ARC-11`), `/listen` & `/bench` (`PERF-12`).
 
 ## Next Steps
-1. **M7**: Build full 5 Core Views (`VIEW-01..05`), 13 Beat Tools (`TOOL-01..13`), Canvas Piano Roll (`MOB-04`), 200-step Undo/Redo + IndexedDB/Snapshot/Share persistence (`PRJ-01..04`), Worker pool (`ARC-11`), `/listen` & `/bench`.
-2. **M8**: Local Reference Analyzer (`ANA-01..07`) + 60-song accuracy benchmark.
-3. **M9**: Streaming Export Suite (`EXP-01..08`, `MID-01..04`, `SHT-01..03`) + external `ffprobe`/`unzip`/`wave` checks.
-4. **M10 + Loops**: Full QA Gauntlet (`QA-01..13` incl. 11 negative controls), full E2E + visual browser review (`E2E-01..07`), Thai docs via `kien-thai` (`DOC-01..03`), Excellence Loops (`LOOP-01..02`), final PR update.
+1. **M8**: Local Reference Analyzer (`ANA-01..07`) + 60-song accuracy benchmark (BPM +-0.5 >= 95%, tuning +-5c >= 95%, key/relative >= 85%).
+2. **M9**: Streaming Export Suite (`EXP-01..08`, `MID-01..04`, `SHT-01..03`) + external `ffprobe`/`unzip`/`wave` checks.
+3. **M10 + Loops**: Full QA Gauntlet (`QA-01..13` incl. 11 negative controls), full E2E + visual browser review (`E2E-01..07`), Thai docs via `kien-thai` (`DOC-01..03`), Excellence Loops (`LOOP-01..02`), final PR update.
 
 ## Human-Ear / Real-Device Pending (`รอหูคน`)
 - `EAR-01` (12-template listening score), `EAR-02` (real BandLab import), `EAR-03` (real iOS/Android test).

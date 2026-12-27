@@ -20,7 +20,7 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | ARC-08 | `crates/dsp-core/src/math.rs`, `apps/web/public/worklet/dsp-processor.js` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
 | ARC-09 | `apps/web/public/worklet/dsp-processor.js`, `apps/web/src/App.tsx` | `qa/e2e/m0-spikes.spec.ts` | `docs/EVIDENCE/M1.md` | pass |
 | ARC-10 | `crates/dsp-core/src/lib.rs`, `crates/dsp-core/src/math.rs` | `crates/dsp-core/src/tests.rs` | `docs/EVIDENCE/M1.md` | pass |
-| ARC-11 | - | - | - | todo |
+| ARC-11 | `apps/web/src/state/project-store.ts` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
 | ARC-12 | `packages/contracts/src/project.ts` | `packages/contracts/src/project.test.ts` | `docs/EVIDENCE/M0.md` | pass |
 | PERF-01 | - | - | - | todo |
 | PERF-02 | - | - | - | todo |
@@ -33,7 +33,7 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | PERF-09 | - | - | - | todo |
 | PERF-10 | - | - | - | todo |
 | PERF-11 | - | - | - | todo |
-| PERF-12 | - | - | - | todo |
+| PERF-12 | `apps/web/src/views/ListenView.tsx`, `apps/web/src/App.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
 | PERF-13 | - | - | - | todo |
 | M0-01 | `package.json`, `pnpm-workspace.yaml`, `.github/workflows/ci.yml`, `.size-limit.json`, `.agents/environment.json` | `scripts/trace-check.mjs`, `scripts/qa-nostub.mjs` | `docs/EVIDENCE/M0.md` | pass |
 | M0-02 | `crates/dsp-core/src/lib.rs`, `apps/web/public/worklet/dsp-processor.js`, `apps/web/src/workers/spike-worker.ts` | `qa/e2e/m0-spikes.spec.ts`, `packages/audio-engine/src/wasm-host.test.ts` | `docs/EVIDENCE/M0.md` | pass |
@@ -117,7 +117,7 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | MOB-01 | `packages/ui-kit/src/theme.css`, `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
 | MOB-02 | `packages/ui-kit/src/theme.css`, `packages/ui-kit/src/components.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
 | MOB-03 | `apps/web/src/App.tsx`, `packages/ui-kit/src/components.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
-| MOB-04 | - | - | - | todo |
+| MOB-04 | `apps/web/src/views/NotesView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
 | MOB-05 | `packages/ui-kit/src/components.tsx` | `apps/web/src/UiShowcase.tsx` | `docs/EVIDENCE/M6.md` | pass |
 | MOB-06 | `packages/ui-kit/src/components.tsx`, `packages/ui-kit/src/theme.css` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
 | MOB-07 | `packages/ui-kit/src/theme.css`, `packages/ui-kit/src/components.tsx`, `apps/web/src/audio/live-engine.ts` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
@@ -125,28 +125,28 @@ Status values: `todo` | `doing` | `pass` | `blocked`
 | MOB-09 | `apps/web/public/sw.js`, `apps/web/src/main.tsx`, `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
 | MOB-10 | `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
 | MOB-11 | `apps/web/src/App.tsx` | `qa/e2e/m6-shell-ui.spec.ts` | `docs/EVIDENCE/M6.md` | pass |
-| VIEW-01 | - | - | - | todo |
-| VIEW-02 | - | - | - | todo |
-| VIEW-03 | - | - | - | todo |
-| VIEW-04 | - | - | - | todo |
-| VIEW-05 | - | - | - | todo |
-| TOOL-01 | - | - | - | todo |
-| TOOL-02 | - | - | - | todo |
-| TOOL-03 | - | - | - | todo |
-| TOOL-04 | - | - | - | todo |
-| TOOL-05 | - | - | - | todo |
-| TOOL-06 | - | - | - | todo |
-| TOOL-07 | - | - | - | todo |
-| TOOL-08 | - | - | - | todo |
-| TOOL-09 | - | - | - | todo |
-| TOOL-10 | - | - | - | todo |
-| TOOL-11 | - | - | - | todo |
-| TOOL-12 | - | - | - | todo |
-| TOOL-13 | - | - | - | todo |
-| PRJ-01 | - | - | - | todo |
-| PRJ-02 | - | - | - | todo |
-| PRJ-03 | - | - | - | todo |
-| PRJ-04 | - | - | - | todo |
+| VIEW-01 | `apps/web/src/views/BeatView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| VIEW-02 | `apps/web/src/views/ArrangeView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| VIEW-03 | `apps/web/src/views/NotesView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| VIEW-04 | `apps/web/src/views/MixView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| VIEW-05 | `apps/web/src/views/ListenView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-01 | `apps/web/src/views/BeatView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-02 | `apps/web/src/views/BeatView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-03 | `apps/web/src/views/NotesView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-04 | `apps/web/src/views/NotesView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-05 | `apps/web/src/views/MixView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-06 | `apps/web/src/views/ArrangeView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-07 | `apps/web/src/views/ArrangeView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-08 | `apps/web/src/views/ArrangeView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-09 | `apps/web/src/views/BeatView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-10 | `apps/web/src/views/MixView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-11 | `apps/web/src/views/MixView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-12 | `apps/web/src/components/CommandPalette.tsx`, `apps/web/src/App.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| TOOL-13 | `apps/web/src/views/BeatView.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| PRJ-01 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
+| PRJ-02 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `qa/e2e/m7-studio-flow.spec.ts` | `docs/EVIDENCE/M7.md` | pass |
+| PRJ-03 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
+| PRJ-04 | `apps/web/src/state/project-store.ts`, `apps/web/src/App.tsx` | `apps/web/src/state/m7-persistence.test.ts` | `docs/EVIDENCE/M7.md` | pass |
 | ANA-01 | - | - | - | todo |
 | ANA-02 | - | - | - | todo |
 | ANA-03 | - | - | - | todo |

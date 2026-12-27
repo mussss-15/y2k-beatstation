@@ -3,8 +3,9 @@ import { hashStereoPcmF32 } from '@y2k/audio-engine';
 import type { GenreId, ProjectV1 } from '@y2k/contracts';
 import {
   generateVerifiedSong,
+  SeedHistory,
   SONG_TEMPLATES,
-  TICKS_PER_BAR,
+  type SeedHistoryEntry,
   type SongTemplateSpec,
 } from '@y2k/music-engine';
 import {
@@ -12,7 +13,6 @@ import {
   Button,
   IconArrange,
   IconBeat,
-  IconDice,
   IconExport,
   IconListen,
   IconMix,
@@ -24,13 +24,30 @@ import {
   IconSun,
   IconUndo,
   Meter,
-  StepCell,
-  TrackBadge,
   type LukchupColorKey,
 } from '@y2k/ui-kit';
 import { liveAudioEngine, type LiveMeterSnapshot } from './audio/live-engine.js';
+import { CommandPalette, type PaletteCommand } from './components/CommandPalette.js';
 import { SoundLab } from './SoundLab.js';
+import {
+  decodeProjectShareFragment,
+  encodeProjectShareFragment,
+  exportProjectJson,
+  exportProjectPack,
+  HistoryStore,
+  importProjectJson,
+  importProjectPack,
+  projectDb,
+  type ProjectSummary,
+  type StoredSnapshot,
+  type UserSampleAsset,
+} from './state/project-store.js';
 import { UiShowcase } from './UiShowcase.js';
+import { ArrangeView } from './views/ArrangeView.js';
+import { BeatView } from './views/BeatView.js';
+import { ListenView } from './views/ListenView.js';
+import { MixView } from './views/MixView.js';
+import { NotesView } from './views/NotesView.js';
 
 type MainTab = 'beat' | 'arrange' | 'notes' | 'mix' | 'listen';
 type RouteView = 'app' | 'ui' | 'sound-lab';
@@ -66,10 +83,9 @@ interface GenreCardMeta {
   readonly descTh: string;
   readonly bpmRange: string;
   readonly color: LukchupColorKey;
-  readonly defaultTemplate: string;
 }
 
-function genreWeightsFor(genre: GenreId) {
+function genreWeightsFor(genre: GenreId): ProjectV1['genreWeights'] {
   return {
     rnb: genre === 'rnb' ? 1 : 0,
     swag: genre === 'swag' ? 1 : 0,
@@ -86,7 +102,6 @@ const GENRE_CARDS: readonly GenreCardMeta[] = [
     descTh: 'EP อุ่น เนื้อเสียงเนียน กรูฟสวิงแบบสยามสแควร์ยุค 2000',
     bpmRange: '86–104 BPM',
     color: 'pueak',
-    defaultTemplate: 'T01',
   },
   {
     id: 'swag',
@@ -95,7 +110,6 @@ const GENRE_CARDS: readonly GenreCardMeta[] = [
     descTh: '808 หนัก แคลปคม คลาฟดีดสับจังหวะสไตล์เนปจูนส์',
     bpmRange: '94–112 BPM',
     color: 'daeng',
-    defaultTemplate: 'T04',
   },
   {
     id: 'gfunk',
@@ -104,7 +118,6 @@ const GENRE_CARDS: readonly GenreCardMeta[] = [
     descTh: 'ลีดซินธ์ลากพอร์ตาเมนโต เบสหมูกึ๋น กรูฟโยกช้าๆ',
     bpmRange: '88–98 BPM',
     color: 'mint',
-    defaultTemplate: 'T07',
   },
   {
     id: 'ballad',
@@ -113,9 +126,25 @@ const GENRE_CARDS: readonly GenreCardMeta[] = [
     descTh: 'วงสตริงส์นำหวานละมุน เปียโนไฟฟ้า ช่วงฮุคกว้างเต็ม',
     bpmRange: '72–88 BPM',
     color: 'fa',
-    defaultTemplate: 'T02',
   },
 ];
+
+// TOOL-12: Computer typing keyboard -> chromatic piano notes (C4..C5)
+const TYPING_KEY_MAP: Record<string, number> = {
+  a: 60,
+  w: 61,
+  s: 62,
+  e: 63,
+  d: 64,
+  f: 65,
+  t: 66,
+  g: 67,
+  y: 68,
+  h: 69,
+  u: 70,
+  j: 71,
+  k: 72,
+};
 
 function detectRoute(): RouteView {
   if (typeof window === 'undefined') return 'app';
@@ -160,13 +189,22 @@ export function App() {
   });
   const [tipDismissed, setTipDismissed] = useState(false);
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [waitingSw, setWaitingSw] = useState<ServiceWorker | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
-  const [selectedDrumTrack, setSelectedDrumTrack] = useState<number>(1);
-  const [editBar, setEditBar] = useState<number>(0);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const [userSamples, setUserSamples] = useState<UserSampleAsset[]>([]);
+  const [savedProjects, setSavedProjects] = useState<ProjectSummary[]>([]);
+  const [snapshots, setSnapshots] = useState<StoredSnapshot[]>([]);
+  const [snapshotName, setSnapshotName] = useState('');
+  const [autosaveStatus, setAutosaveStatus] = useState<string>('บันทึกอัตโนมัติพร้อม');
+  const [seedEntries, setSeedEntries] = useState<readonly SeedHistoryEntry[]>([]);
 
-  const projectRef = useRef<ProjectV1 | null>(null);
-  projectRef.current = project;
+  const historyRef = useRef<HistoryStore | null>(null);
+  const seedHistoryRef = useRef(new SeedHistory());
+  const autosaveTimerRef = useRef<number | null>(null);
+  const pressedTypingKeysRef = useRef(new Set<string>());
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -177,8 +215,133 @@ export function App() {
     }
   }, [theme]);
 
+  const syncHistoryFlags = useCallback(() => {
+    setCanUndo(historyRef.current?.canUndo ?? false);
+    setCanRedo(historyRef.current?.canRedo ?? false);
+  }, []);
+
+  const recordSeed = useCallback((p: ProjectV1) => {
+    seedHistoryRef.current.push({
+      seed: p.seed,
+      title: p.title,
+      genreWeights: p.genreWeights,
+      bpm: p.bpm,
+      keyRoot: p.keyRoot,
+      scale: p.scale,
+      createdAt: new Date().toISOString(),
+    });
+    setSeedEntries(seedHistoryRef.current.list());
+  }, []);
+
+  const openProjectFresh = useCallback(
+    async (nextProject: ProjectV1, autoPlay: boolean) => {
+      if (!historyRef.current) {
+        historyRef.current = new HistoryStore(nextProject, 600);
+      } else {
+        historyRef.current.reset(nextProject, 'load');
+      }
+      setProject(nextProject);
+      syncHistoryFlags();
+      recordSeed(nextProject);
+      setStatusNote(null);
+      await liveAudioEngine.loadProject(nextProject);
+      if (autoPlay) {
+        await liveAudioEngine.play(0);
+      }
+      const snaps = await projectDb.listSnapshots(nextProject.id);
+      setSnapshots(snaps);
+    },
+    [recordSeed, syncHistoryFlags],
+  );
+
+  // Commit discrete edit into HistoryStore + AudioWorklet + <1s debounced IndexedDB autosave (PRJ-01, PRJ-02)
+  const commitProjectEdit = useCallback(
+    (nextProject: ProjectV1, label: string) => {
+      if (!historyRef.current) {
+        historyRef.current = new HistoryStore(nextProject, 600);
+      } else {
+        historyRef.current.apply(nextProject, label);
+      }
+      setProject(nextProject);
+      syncHistoryFlags();
+      void liveAudioEngine.loadProject(nextProject);
+
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+      }
+      setAutosaveStatus('กำลังบันทึก...');
+      autosaveTimerRef.current = window.setTimeout(() => {
+        void projectDb
+          .saveProject(nextProject)
+          .then(async () => {
+            setAutosaveStatus('บันทึกในเครื่องแล้ว');
+            setSavedProjects(await projectDb.listProjects());
+          })
+          .catch(() => setAutosaveStatus('ไม่สามารถบันทึก IndexedDB'));
+      }, 750);
+    },
+    [syncHistoryFlags],
+  );
+
+  const previewProjectEdit = useCallback((nextProject: ProjectV1) => {
+    if (historyRef.current) {
+      historyRef.current.beginGesture('drag');
+      historyRef.current.updateGesture(nextProject);
+    }
+    setProject(nextProject);
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    const prev = historyRef.current?.undo();
+    if (!prev) return;
+    setProject(prev);
+    syncHistoryFlags();
+    void liveAudioEngine.loadProject(prev);
+  }, [syncHistoryFlags]);
+
+  const handleRedo = useCallback(() => {
+    const next = historyRef.current?.redo();
+    if (!next) return;
+    setProject(next);
+    syncHistoryFlags();
+    void liveAudioEngine.loadProject(next);
+  }, [syncHistoryFlags]);
+
+  // Initial URL fragment (#share=, #/listen, #/bench) & saved project list hydration (PRJ-02, PRJ-04)
   useEffect(() => {
-    const onHash = () => setRoute(detectRoute());
+    void (async () => {
+      const list = await projectDb.listProjects();
+      setSavedProjects(list);
+
+      const hash = window.location.hash;
+      if (hash.startsWith('#share=')) {
+        try {
+          const shared = await decodeProjectShareFragment(hash);
+          if (shared) {
+            await openProjectFresh(shared, false);
+            setStatusNote('เปิดโปรเจกต์จากลิงก์แชร์เรียบร้อย');
+          }
+        } catch {
+          setStatusNote('ลิงก์แชร์ไม่สมบูรณ์');
+        }
+      } else if (hash.toLowerCase() === '#/listen' || hash.toLowerCase() === '#/bench') {
+        const tpl = generateVerifiedSong({
+          seed: 1101,
+          genreWeights: genreWeightsFor('rnb'),
+          templateId: 'T01',
+        }).project;
+        await openProjectFresh(tpl, false);
+        setActiveTab('listen');
+      }
+    })();
+  }, [openProjectFresh]);
+
+  useEffect(() => {
+    const onHash = () => {
+      setRoute(detectRoute());
+      const h = window.location.hash.toLowerCase();
+      if (h === '#/listen' || h === '#/bench') setActiveTab('listen');
+    };
     const onSwUpdate = (ev: Event) => {
       const custom = ev as CustomEvent<{ worker?: ServiceWorker }>;
       if (custom.detail?.worker) setWaitingSw(custom.detail.worker);
@@ -204,6 +367,70 @@ export function App() {
       unsubState();
     };
   }, []);
+
+  const handleTogglePlay = useCallback(async () => {
+    if (!project) return;
+    if (playing) {
+      liveAudioEngine.stop();
+    } else {
+      await liveAudioEngine.play();
+    }
+  }, [project, playing]);
+
+  // TOOL-12: Desktop Keyboard Shortcuts & Computer Typing Keyboard
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+        return;
+      }
+      if (inField) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if (e.code === 'Space' && project) {
+        e.preventDefault();
+        void handleTogglePlay();
+        return;
+      }
+      if (project && ['1', '2', '3', '4', '5'].includes(e.key)) {
+        const tabs: MainTab[] = ['beat', 'arrange', 'notes', 'mix', 'listen'];
+        const t = tabs[Number(e.key) - 1];
+        if (t) setActiveTab(t);
+        return;
+      }
+      const lower = e.key.toLowerCase();
+      const midi = TYPING_KEY_MAP[lower];
+      if (project && midi !== undefined && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (!pressedTypingKeysRef.current.has(lower)) {
+          pressedTypingKeysRef.current.add(lower);
+          void liveAudioEngine.noteOn(10, midi, 96);
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const lower = e.key.toLowerCase();
+      const midi = TYPING_KEY_MAP[lower];
+      if (midi !== undefined && pressedTypingKeysRef.current.has(lower)) {
+        pressedTypingKeysRef.current.delete(lower);
+        liveAudioEngine.noteOff(10, midi);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [project, handleRedo, handleTogglePlay, handleUndo]);
 
   // Preserve M0 Spike A & Spike B test hooks for Playwright verification
   useEffect(() => {
@@ -270,15 +497,6 @@ export function App() {
     window.__Y2K_SPIKES__ = { runSpikeA, runSpikeB };
   }, []);
 
-  const loadAndPlayProject = useCallback(async (nextProject: ProjectV1, autoPlay: boolean) => {
-    setProject(nextProject);
-    setStatusNote(null);
-    await liveAudioEngine.loadProject(nextProject);
-    if (autoPlay) {
-      await liveAudioEngine.play(0);
-    }
-  }, []);
-
   const handleFirstLaunchCreate = useCallback(
     async (genre: GenreId, template?: SongTemplateSpec) => {
       const tplNum = Number.parseInt(template?.id.slice(1) ?? '1', 10) || 1;
@@ -293,78 +511,49 @@ export function App() {
             genreWeights: genreWeightsFor(genre),
           }).project;
       setSelectedGenre(template ? template.genre : genre);
-      await loadAndPlayProject(next, true);
+      await openProjectFresh(next, true);
     },
-    [loadAndPlayProject],
+    [openProjectFresh],
   );
 
-  const handleReroll = useCallback(async () => {
-    const next = generateVerifiedSong({
-      genreWeights: genreWeightsFor(selectedGenre),
-      seed: ((project?.seed ?? 1000) + 7919) >>> 0,
-    }).project;
-    await loadAndPlayProject(next, playing);
-  }, [selectedGenre, project?.seed, playing, loadAndPlayProject]);
-
-  const handleTogglePlay = useCallback(async () => {
-    if (!project) return;
-    if (playing) {
-      liveAudioEngine.stop();
-    } else {
-      await liveAudioEngine.play();
-    }
-  }, [project, playing]);
-
-  const handleToggleStep = useCallback(
-    (stepIdx: number) => {
-      if (!project) return;
-      const tick = editBar * TICKS_PER_BAR + stepIdx * 240;
-      const existingIdx = project.notes.findIndex(
-        (n) => n.trackIndex === selectedDrumTrack && Math.abs(n.tick - tick) < 60,
-      );
-      const nextNotes =
-        existingIdx >= 0
-          ? project.notes.filter((_, idx) => idx !== existingIdx)
-          : [
-              ...project.notes,
-              {
-                id: `step_${selectedDrumTrack}_${tick}`,
-                trackIndex: selectedDrumTrack,
-                tick,
-                durationTicks: 200,
-                pitch: selectedDrumTrack === 1 ? 36 : selectedDrumTrack === 2 ? 38 : selectedDrumTrack === 3 ? 39 : selectedDrumTrack === 5 ? 42 : 46,
-                velocity: stepIdx % 4 === 0 ? 112 : 88,
-                microTimingMs: 0,
-                fineTuneCents: 0,
-                pan: 0,
-                probability: 1,
-                ratchet: 1,
-              },
-            ];
-      const updated: ProjectV1 = { ...project, notes: nextNotes, updatedAt: new Date().toISOString() };
-      setProject(updated);
-      void liveAudioEngine.loadProject(updated);
+  const handleLoadTemplateById = useCallback(
+    (templateId: string) => {
+      const tpl = SONG_TEMPLATES.find((t) => t.id === templateId);
+      if (tpl) {
+        void handleFirstLaunchCreate(tpl.genre, tpl);
+      }
     },
-    [project, editBar, selectedDrumTrack],
+    [handleFirstLaunchCreate],
   );
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'kati' ? 'night' : 'kati'));
   }, []);
 
-  const currentBarStepSet = useMemo(() => {
-    const activeSteps = new Set<number>();
-    if (!project) return activeSteps;
-    const barStart = editBar * TICKS_PER_BAR;
-    const barEnd = barStart + TICKS_PER_BAR;
-    for (const n of project.notes) {
-      if (n.trackIndex === selectedDrumTrack && n.tick >= barStart && n.tick < barEnd) {
-        const step = Math.floor((n.tick - barStart) / 240);
-        if (step >= 0 && step < 16) activeSteps.add(step);
-      }
-    }
-    return activeSteps;
-  }, [project, editBar, selectedDrumTrack]);
+  const paletteCommands = useMemo<PaletteCommand[]>(
+    () => [
+      { id: 'play', titleTh: playing ? 'หยุดเล่นบีท' : 'เล่นบีท', shortcut: 'Space', run: () => void handleTogglePlay() },
+      { id: 'undo', titleTh: 'ย้อนกลับ (Undo)', shortcut: 'Ctrl+Z', run: handleUndo },
+      { id: 'redo', titleTh: 'ทำซ้ำ (Redo)', shortcut: 'Ctrl+Shift+Z', run: handleRedo },
+      { id: 'tab_beat', titleTh: 'ไปหน้า บีท (Beat)', shortcut: '1', run: () => setActiveTab('beat') },
+      { id: 'tab_arrange', titleTh: 'ไปหน้า โครงเพลง (Arrange)', shortcut: '2', run: () => setActiveTab('arrange') },
+      { id: 'tab_notes', titleTh: 'ไปหน้า โน้ต (Notes)', shortcut: '3', run: () => setActiveTab('notes') },
+      { id: 'tab_mix', titleTh: 'ไปหน้า มิกซ์ (Mix)', shortcut: '4', run: () => setActiveTab('mix') },
+      { id: 'tab_listen', titleTh: 'ไปหน้า ฟัง / วิเคราะห์ (Listen)', shortcut: '5', run: () => setActiveTab('listen') },
+      { id: 'mode', titleTh: `สลับโหมดเป็น ${uiMode === 'simple' ? 'Pro' : 'Simple'}`, run: () => setUiMode((m) => (m === 'simple' ? 'pro' : 'simple')) },
+      { id: 'theme', titleTh: 'สลับธีมกะทิ / กลางคืน', run: toggleTheme },
+      { id: 'export', titleTh: 'เปิดหน้าส่งออกและสำรองโปรเจกต์', run: () => setExportSheetOpen(true) },
+      {
+        id: 'ui_kit',
+        titleTh: 'เปิดหน้า UI Kit (/ui)',
+        run: () => {
+          window.location.hash = '#/ui';
+          setRoute('ui');
+        },
+      },
+    ],
+    [handleRedo, handleTogglePlay, handleUndo, playing, toggleTheme, uiMode],
+  );
 
   const playheadText = useMemo(() => {
     if (!project) return '01:1:1';
@@ -407,11 +596,7 @@ export function App() {
               </p>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
-              <Button
-                aria-label="สลับธีม"
-                onClick={toggleTheme}
-                style={{ padding: '0 10px' }}
-              >
+              <Button aria-label="สลับธีม" onClick={toggleTheme} style={{ padding: '0 10px' }}>
                 {theme === 'kati' ? <IconMoon /> : <IconSun />}
               </Button>
               <Button
@@ -499,6 +684,31 @@ export function App() {
             <span>สร้างบีทและเล่นทันที</span>
           </Button>
 
+          {/* PRJ-02: Recover / Open recent locally saved projects */}
+          {savedProjects.length > 0 && (
+            <section className="yk-surface" aria-label="โปรเจกต์ที่บันทึกในเครื่อง">
+              <strong style={{ display: 'block', fontSize: 14, marginBottom: 8 }}>
+                เปิดงานล่าสุดในเครื่อง ({savedProjects.length})
+              </strong>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {savedProjects.slice(0, 6).map((sp) => (
+                  <Button
+                    key={sp.id}
+                    color="mint"
+                    onClick={() => {
+                      void projectDb.loadProjectById(sp.id).then((loaded) => {
+                        if (loaded) void openProjectFresh(loaded, false);
+                      });
+                    }}
+                    style={{ fontSize: 12 }}
+                  >
+                    {sp.title} ({sp.bpm} BPM)
+                  </Button>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="yk-surface" aria-label="12 เทมเพลตมาตรฐาน Y2K">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
               <strong style={{ fontSize: 14 }}>หรือเลือกจาก 12 เทมเพลตต้นแบบ</strong>
@@ -523,7 +733,7 @@ export function App() {
     );
   }
 
-  // Main 4-row Mobile-First Studio Shell (MOB-01..MOB-10)
+  // Main 4-row Mobile-First Studio Shell (MOB-01..MOB-10, VIEW-01..05)
   return (
     <div className="yk-shell" data-testid="studio-shell">
       {/* Row 1: 48px Header */}
@@ -543,7 +753,7 @@ export function App() {
             style={{
               fontFamily: 'var(--font-display)',
               fontWeight: 700,
-              fontSize: 15,
+              fontSize: 14,
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -555,15 +765,19 @@ export function App() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <Button
+            data-testid="undo-btn"
             aria-label="Undo"
-            state="disabled"
+            state={canUndo ? 'default' : 'disabled'}
+            onClick={handleUndo}
             style={{ minWidth: 44, padding: '0 8px' }}
           >
             <IconUndo size={16} />
           </Button>
           <Button
+            data-testid="redo-btn"
             aria-label="Redo"
-            state="disabled"
+            state={canRedo ? 'default' : 'disabled'}
+            onClick={handleRedo}
             style={{ minWidth: 44, padding: '0 8px' }}
           >
             <IconRedo size={16} />
@@ -572,22 +786,19 @@ export function App() {
             data-testid="mode-toggle"
             color={uiMode === 'pro' ? 'anchan' : undefined}
             onClick={() => setUiMode((m) => (m === 'simple' ? 'pro' : 'simple'))}
-            style={{ padding: '0 10px', fontSize: 12 }}
+            style={{ padding: '0 8px', fontSize: 12 }}
           >
             {uiMode === 'simple' ? 'Simple' : 'Pro'}
           </Button>
-          <Button
-            aria-label="สลับธีม"
-            onClick={toggleTheme}
-            style={{ minWidth: 44, padding: '0 8px' }}
-          >
+          <Button aria-label="สลับธีม" onClick={toggleTheme} style={{ minWidth: 44, padding: '0 8px' }}>
             {theme === 'kati' ? <IconMoon size={16} /> : <IconSun size={16} />}
           </Button>
           <Button
+            data-testid="export-open-btn"
             aria-label="ส่งออก"
             color="mint"
             onClick={() => setExportSheetOpen(true)}
-            style={{ minWidth: 44, padding: '0 10px' }}
+            style={{ minWidth: 44, padding: '0 8px' }}
           >
             <IconExport size={16} />
           </Button>
@@ -614,8 +825,8 @@ export function App() {
 
           {!tipDismissed && (
             <div className="yk-band" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ fontSize: 13, color: 'var(--ink-700)' }}>
-                แตะปุ่มสุ่มใหม่เพื่อสร้างกรูฟอีกแบบ หรือสลับ Pro เพื่อเปิดพารามิเตอร์ทั้งหมด
+              <span style={{ fontSize: 12, color: 'var(--ink-700)' }}>
+                {autosaveStatus} • กด Ctrl+K เปิด Command Palette หรือพิมพ์ A–K เล่นโน้ตสด
               </span>
               <Button onClick={() => setTipDismissed(true)} style={{ padding: '0 10px', fontSize: 12 }}>
                 ปิด
@@ -624,136 +835,54 @@ export function App() {
           )}
 
           {statusNote && (
-            <div className="yk-band" role="alert" style={{ borderColor: 'var(--lc-daeng-deep)' }}>
-              {statusNote}
+            <div className="yk-band" role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ fontSize: 13 }}>{statusNote}</span>
+              <Button onClick={() => setStatusNote(null)} style={{ padding: '0 10px', fontSize: 12 }}>
+                ปิด
+              </Button>
             </div>
           )}
 
           {activeTab === 'beat' && (
-            <>
-              <section className="yk-surface" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div>
-                  <strong style={{ fontSize: 15 }}>สุ่มและปรับแต่งบีท</strong>
-                  <div className="mono" style={{ fontSize: 12, color: 'var(--ink-700)' }}>
-                    Seed #{project.seed} • {project.keyRoot} {project.scale} • {project.bpm} BPM
-                  </div>
-                </div>
-                <Button color="chayen" onClick={() => void handleReroll()}>
-                  <IconDice />
-                  <span>สุ่มบีทใหม่</span>
-                </Button>
-              </section>
-
-              {/* MOB-03: 2x8 Mobile Step Sequencer Preview */}
-              <section className="yk-surface" aria-label="กลอง 2x8 สเต็ป">
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 8 }}>
-                  <strong style={{ fontSize: 14 }}>ซีเควนเซอร์กลอง (2 แถว × 8 ช่อง)</strong>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {[0, 1, 2, 3].map((b) => (
-                      <Button
-                        key={b}
-                        pill
-                        color={editBar === b ? 'anchan' : undefined}
-                        onClick={() => setEditBar(b)}
-                        style={{ padding: '0 10px', fontSize: 12 }}
-                      >
-                        ห้อง {b + 1}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8, marginBottom: 8 }}>
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((ti) => (
-                    <button
-                      key={ti}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDrumTrack(ti);
-                        void liveAudioEngine.noteOn(ti, ti === 1 ? 36 : ti === 2 ? 38 : ti === 3 ? 39 : 42, 110);
-                      }}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        padding: 0,
-                        cursor: 'pointer',
-                        opacity: selectedDrumTrack === ti ? 1 : 0.65,
-                        transform: selectedDrumTrack === ti ? 'translateY(-1px)' : 'none',
-                      }}
-                    >
-                      <TrackBadge trackIndex={ti} compact />
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(40px, 1fr))', gap: 4 }}>
-                  {Array.from({ length: 16 }, (_, stepIdx) => (
-                    <StepCell
-                      key={stepIdx}
-                      stepIndex={stepIdx}
-                      active={currentBarStepSet.has(stepIdx)}
-                      color="daeng"
-                      onToggle={() => handleToggleStep(stepIdx)}
-                    />
-                  ))}
-                </div>
-              </section>
-            </>
+            <BeatView
+              project={project}
+              uiMode={uiMode}
+              seedHistory={seedEntries}
+              onCommitProject={commitProjectEdit}
+              onPreviewProject={previewProjectEdit}
+              onRecordSeed={recordSeed}
+            />
           )}
 
           {activeTab === 'arrange' && (
-            <section className="yk-surface">
-              <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>โครงสร้างเพลง ({project.sections.length} ท่อน)</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {project.sections.map((sec) => (
-                  <div
-                    key={sec.id}
-                    className="yk-band"
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                  >
-                    <strong>{sec.name}</strong>
-                    <span className="mono" style={{ fontSize: 12 }}>
-                      ห้อง {sec.startBar + 1}–{sec.startBar + sec.lengthBars} ({sec.lengthBars} ห้อง) • พลังงาน {Math.round(sec.energyTarget * 100)}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <ArrangeView project={project} uiMode={uiMode} onCommitProject={commitProjectEdit} />
           )}
 
           {activeTab === 'notes' && (
-            <section className="yk-surface">
-              <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>โน้ตและสเกล ({project.notes.length} โน้ต)</h2>
-              <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-700)' }}>
-                คีย์ {project.keyRoot} {project.scale} • ชดเชยจูน {project.detuneCents} cents • โหมด {uiMode === 'pro' ? 'Pro (แก้ไขละเอียด)' : 'Simple'}
-              </p>
-            </section>
+            <NotesView project={project} uiMode={uiMode} onCommitProject={commitProjectEdit} />
           )}
 
           {activeTab === 'mix' && (
-            <section className="yk-surface">
-              <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>มิกเซอร์ 16 แทร็ก</h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
-                {project.tracks.map((tr) => (
-                  <div key={tr.trackIndex} className="yk-band" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <TrackBadge trackIndex={tr.trackIndex} compact />
-                    <div className="mono" style={{ fontSize: 12 }}>
-                      {tr.volumeDb.toFixed(1)} dB • Pan {tr.pan.toFixed(2)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <MixView
+              project={project}
+              uiMode={uiMode}
+              peak={meter.peak}
+              rms={meter.rms}
+              onCommitProject={commitProjectEdit}
+              onPreviewProject={previewProjectEdit}
+              onAttachSample={(filename, bytes) =>
+                setUserSamples((prev) => [...prev, { id: `${Date.now()}_${filename}`, filename, bytes }])
+              }
+            />
           )}
 
           {activeTab === 'listen' && (
-            <section className="yk-surface">
-              <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>ฟังเทียบและวัดระดับเสียง</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <Meter peak={meter.peak} rms={meter.rms} label="Master output" />
-                <div className="mono" style={{ fontSize: 13 }}>
-                  Integrated: {meter.lufsIntegrated.toFixed(1)} LUFS • Short-Term: {meter.lufsShortTerm.toFixed(1)} LUFS • Peak: {meter.truePeakDbtp.toFixed(2)} dBTP
-                </div>
-              </div>
-            </section>
+            <ListenView
+              project={project}
+              meter={meter}
+              onCommitProject={commitProjectEdit}
+              onLoadTemplateAndPlay={handleLoadTemplateById}
+            />
           )}
         </div>
       </main>
@@ -809,28 +938,127 @@ export function App() {
         ))}
       </nav>
 
-      {/* MOB-06 / MOB-09: Backup & Export Sheet */}
-      <BottomSheet open={exportSheetOpen} title="ส่งออกและสำรองโปรเจกต์" onClose={() => setExportSheetOpen(false)}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-700)' }}>
-            แนะนำให้ส่งออกไฟล์สำรองโปรเจกต์ (.y2kproj.json) เก็บไว้เป็นระยะ เผื่อเบราว์เซอร์ล้างข้อมูลเครื่อง
+      {/* PRJ-02 / PRJ-03 / PRJ-04: Project Backup, Snapshots, Import/Export & Share Link Sheet */}
+      <BottomSheet open={exportSheetOpen} title="ส่งออก สำรอง และ Snapshot โปรเจกต์" onClose={() => setExportSheetOpen(false)}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-700)' }}>
+            แนะนำให้ส่งออกไฟล์สำรองโปรเจกต์เก็บไว้เป็นระยะ เผื่อเบราว์เซอร์ล้างข้อมูลเครื่อง ({autosaveStatus})
           </p>
-          <Button
-            color="chayen"
-            onClick={() => {
-              const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `${project.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.y2kproj.json`;
-              a.click();
-              URL.revokeObjectURL(url);
-            }}
-          >
-            ดาวน์โหลดสำรอง .y2kproj.json
-          </Button>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Button
+              color="chayen"
+              onClick={() => {
+                const blob = new Blob([exportProjectJson(project)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${project.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.y2kproj.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              ส่งออก .y2kproj.json
+            </Button>
+            <Button
+              color="mint"
+              onClick={() => {
+                void exportProjectPack(project, userSamples).then((zipBytes) => {
+                  const blob = new Blob([new Uint8Array(zipBytes)], { type: 'application/zip' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${project.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.y2kpack`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                });
+              }}
+            >
+              ส่งออก .y2kpack (ZIP รวม sample)
+            </Button>
+            <Button
+              color="anchan"
+              onClick={() => {
+                void encodeProjectShareFragment(project, userSamples.length > 0)
+                  .then((frag) => {
+                    const shareUrl = `${window.location.origin}${window.location.pathname}${frag}`;
+                    if (navigator.clipboard) {
+                      void navigator.clipboard.writeText(shareUrl);
+                    }
+                    setStatusNote(`สร้างลิงก์แชร์แล้ว (${frag.length} ตัวอักษร)`);
+                    setExportSheetOpen(false);
+                  })
+                  .catch((err: unknown) => {
+                    setStatusNote(err instanceof Error ? err.message : 'ไม่สามารถสร้างลิงก์แชร์ได้');
+                  });
+              }}
+            >
+              คัดลอกลิงก์แชร์ (#share)
+            </Button>
+          </div>
+
+          <label style={{ fontSize: 13 }}>
+            นำเข้าไฟล์ .y2kproj.json หรือ .y2kpack{' '}
+            <input
+              type="file"
+              accept=".json,.y2kpack,.zip"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                if (f.name.endsWith('.y2kpack') || f.name.endsWith('.zip')) {
+                  void f.arrayBuffer().then((ab) => {
+                    const unpacked = importProjectPack(new Uint8Array(ab));
+                    setUserSamples(unpacked.samples);
+                    void openProjectFresh(unpacked.project, false);
+                    setExportSheetOpen(false);
+                  });
+                } else {
+                  void f.text().then((txt) => {
+                    const loaded = importProjectJson(txt);
+                    void openProjectFresh(loaded, false);
+                    setExportSheetOpen(false);
+                  });
+                }
+              }}
+            />
+          </label>
+
+          {/* Named Snapshots (PRJ-02) */}
+          <div className="yk-band" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>Snapshot มีชื่อ ({snapshots.length})</strong>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                type="text"
+                placeholder="เช่น เวอร์ชันก่อนเปลี่ยนฮุค"
+                value={snapshotName}
+                onChange={(e) => setSnapshotName(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <Button
+                color="bua"
+                onClick={() => {
+                  void projectDb.saveSnapshot(project, snapshotName).then(async () => {
+                    setSnapshotName('');
+                    setSnapshots(await projectDb.listSnapshots(project.id));
+                  });
+                }}
+              >
+                บันทึก Snapshot
+              </Button>
+            </div>
+            {snapshots.map((sn) => (
+              <div key={sn.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <span style={{ fontSize: 12 }}>{sn.name}</span>
+                <Button onClick={() => commitProjectEdit(sn.project, `restore_${sn.name}`)} style={{ fontSize: 12 }}>
+                  กู้คืน
+                </Button>
+              </div>
+            ))}
+          </div>
         </div>
       </BottomSheet>
+
+      <CommandPalette open={paletteOpen} commands={paletteCommands} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

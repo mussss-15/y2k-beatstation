@@ -84,6 +84,9 @@ test.describe('M6 Design System & Mobile-First PWA Shell (UI-01..05, MOB-01..11)
     );
     expect(shellOverflow).toBeLessThanOrEqual(1);
 
+    // Navigate to Notes tab to verify MOB-03 2x8 step cells (>= 40x44 px)
+    await page.getByRole('button', { name: 'โน้ต', exact: true }).click();
+
     // MOB-02: Verify touch target sizes on visible buttons (>= 44x44) and step cells (>= 40x44)
     const targetMetrics = await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('button.yk-btn'));
