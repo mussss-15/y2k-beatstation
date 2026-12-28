@@ -1,0 +1,10 @@
+{
+  "name": "y2k-beatstation",
+  "short_name": "Y2K Beat",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF8EA",
+  "theme_color": "#FFF8EA",
+  "description": "Mobile-first Y2K Browser DAW & Beatstation PWA"
+}

@@ -12,7 +12,9 @@ build/
 crates/*/target/
 **/*.rs.bk
 
-# Generated WASM artifacts (built by pipeline; tracked outputs only where explicit)
+# Generated WASM artifacts (built by pnpm build:wasm)
+packages/audio-engine/wasm/
+apps/web/public/wasm/
 qa/artifacts/
 qa/output/
 playwright-report/

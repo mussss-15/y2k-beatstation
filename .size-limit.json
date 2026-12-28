@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Initial JS bundle (gzip)",
+    "path": "apps/web/dist/assets/index-*.js",
+    "limit": "220 KB",
+    "gzip": true
+  },
+  {
+    "name": "DSP Core WASM (brotli)",
+    "path": "apps/web/dist/wasm/dsp_core.wasm",
+    "limit": "450 KB",
+    "brotli": true
+  }
+]
