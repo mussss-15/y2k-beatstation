@@ -238,6 +238,15 @@ impl DspEngine {
         }
     }
 
+    /// Releases every active note on all 16 tracks (used when stopping transport so no voices hang).
+    pub fn all_notes_off(&mut self) {
+        for tr in &mut self.tracks {
+            for midi in 0u8..=127u8 {
+                tr.note_off(midi);
+            }
+        }
+    }
+
     /// Processes a single track's raw synth (used by M1 Sound Lab & unit tests).
     pub fn process_track(&mut self, track_idx: usize, frames: usize) {
         let n = frames.min(MAX_BLOCK_FRAMES);
@@ -743,7 +752,11 @@ pub unsafe extern "C" fn dsp_transport(
     looping: u32,
 ) {
     if let Some(e) = ptr.as_mut() {
-        e.seq.playing = playing != 0;
+        let next_playing = playing != 0;
+        if !next_playing {
+            e.all_notes_off();
+        }
+        e.seq.playing = next_playing;
         e.seq.loop_start = loop_start as u64;
         e.seq.loop_end = loop_end as u64;
         e.seq.looping = looping != 0;

@@ -174,6 +174,7 @@ export function App() {
   const [selectedGenre, setSelectedGenre] = useState<GenreId>('rnb');
   const [project, setProject] = useState<ProjectV1 | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [looping, setLooping] = useState(true);
   const [meter, setMeter] = useState<LiveMeterSnapshot>({
     peak: 0,
     rms: 0,
@@ -496,7 +497,7 @@ export function App() {
   }, []);
 
   const handleFirstLaunchCreate = useCallback(
-    async (genre: GenreId, template?: SongTemplateSpec) => {
+    async (genre: GenreId, template?: SongTemplateSpec, autoPlay = true) => {
       const tplNum = Number.parseInt(template?.id.slice(1) ?? '1', 10) || 1;
       const next = template
         ? generateVerifiedSong({
@@ -509,7 +510,7 @@ export function App() {
             genreWeights: genreWeightsFor(genre),
           }).project;
       setSelectedGenre(template ? template.genre : genre);
-      await openProjectFresh(next, true);
+      await openProjectFresh(next, autoPlay);
     },
     [openProjectFresh],
   );
@@ -518,11 +519,19 @@ export function App() {
     (templateId: string) => {
       const tpl = SONG_TEMPLATES.find((t) => t.id === templateId);
       if (tpl) {
-        void handleFirstLaunchCreate(tpl.genre, tpl);
+        void handleFirstLaunchCreate(tpl.genre, tpl, true);
       }
     },
     [handleFirstLaunchCreate],
   );
+
+  const handleToggleLoop = useCallback(() => {
+    setLooping((prev) => {
+      const next = !prev;
+      liveAudioEngine.setLooping(next);
+      return next;
+    });
+  }, []);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'kati' ? 'night' : 'kati'));
@@ -531,6 +540,7 @@ export function App() {
   const paletteCommands = useMemo<PaletteCommand[]>(
     () => [
       { id: 'play', titleTh: playing ? 'หยุดเล่นบีท' : 'เล่นบีท', shortcut: 'Space', run: () => void handleTogglePlay() },
+      { id: 'loop', titleTh: looping ? 'ปิดการเล่นวนซ้ำ (Loop)' : 'เปิดการเล่นวนซ้ำ (Loop)', run: handleToggleLoop },
       { id: 'undo', titleTh: 'ย้อนกลับ (Undo)', shortcut: 'Ctrl+Z', run: handleUndo },
       { id: 'redo', titleTh: 'ทำซ้ำ (Redo)', shortcut: 'Ctrl+Shift+Z', run: handleRedo },
       { id: 'tab_beat', titleTh: 'ไปหน้า บีท (Beat)', shortcut: '1', run: () => setActiveTab('beat') },
@@ -551,7 +561,7 @@ export function App() {
         },
       },
     ],
-    [handleRedo, handleTogglePlay, handleUndo, playing, toggleTheme, uiMode],
+    [handleRedo, handleToggleLoop, handleTogglePlay, handleUndo, looping, playing, toggleTheme, uiMode],
   );
 
   const playheadText = useMemo(() => {
@@ -680,16 +690,26 @@ export function App() {
             })}
           </section>
 
-          <Button
-            data-testid="create-beat-cta"
-            color="bua"
-            pill
-            onClick={() => void handleFirstLaunchCreate(selectedGenre)}
-            style={{ width: '100%', minHeight: 54, fontSize: 17 }}
-          >
-            <IconPlay />
-            <span>สร้างบีทและเล่นทันที</span>
-          </Button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Button
+              data-testid="create-beat-cta"
+              color="bua"
+              pill
+              onClick={() => void handleFirstLaunchCreate(selectedGenre, undefined, true)}
+              style={{ width: '100%', minHeight: 54, fontSize: 17 }}
+            >
+              <IconPlay />
+              <span>สร้างบีทและเล่นทันที</span>
+            </Button>
+            <Button
+              data-testid="create-beat-silent-cta"
+              pill
+              onClick={() => void handleFirstLaunchCreate(selectedGenre, undefined, false)}
+              style={{ width: '100%', minHeight: 44, fontSize: 14 }}
+            >
+              <span>สร้างบีทแบบเงียบ (ตั้งค่าก่อน)</span>
+            </Button>
+          </div>
 
           {/* PRJ-02: Recover / Open recent locally saved projects */}
           {savedProjects.length > 0 && (
@@ -718,7 +738,7 @@ export function App() {
 
           <section className="yk-surface" aria-label="12 เทมเพลตมาตรฐาน Y2K">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <strong style={{ fontSize: 14 }}>หรือเลือกจาก 12 เทมเพลตต้นแบบ</strong>
+              <strong style={{ fontSize: 14 }}>หรือเลือกจาก 12 เทมเพลตต้นแบบ (เปิดแบบเงียบ)</strong>
               <span className="mono" style={{ fontSize: 12, color: 'var(--ink-500)' }}>T01–T12</span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -726,7 +746,7 @@ export function App() {
                 <Button
                   key={tpl.id}
                   data-testid={`template-btn-${tpl.id}`}
-                  onClick={() => void handleFirstLaunchCreate(tpl.genre, tpl)}
+                  onClick={() => void handleFirstLaunchCreate(tpl.genre, tpl, false)}
                   style={{ fontSize: 12, padding: '0 10px' }}
                 >
                   <span className="mono">{tpl.id}</span>
@@ -919,28 +939,50 @@ export function App() {
 
       {/* Row 3: Persistent 60px Transport Bar */}
       <section className="yk-transport" aria-label="Transport">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
           <Button
             data-testid="transport-play"
-            color={playing ? 'mint' : 'bua'}
+            color={playing ? 'daeng' : 'bua'}
             state={playing ? 'playing' : 'default'}
             onClick={() => void handleTogglePlay()}
             aria-label={playing ? 'หยุดเล่น' : 'เล่น'}
+            style={{ flexShrink: 0 }}
           >
             {playing ? <IconStop /> : <IconPlay />}
             <span>{playing ? 'หยุดเล่น' : 'เล่น'}</span>
           </Button>
-          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-            <span className="mono" style={{ fontSize: 14, fontWeight: 700 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25, minWidth: 0, overflow: 'hidden' }}>
+            <span className="mono" style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>
               {playheadText}
             </span>
-            <span className="mono" style={{ fontSize: 11, color: 'var(--ink-700)' }}>
+            <span
+              className="mono"
+              style={{
+                fontSize: 11,
+                color: 'var(--ink-700)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
               {project.bpm} BPM • {project.keyRoot} {project.scale} • {project.detuneCents >= 0 ? `+${project.detuneCents}c` : `${project.detuneCents}c`}
             </span>
           </div>
         </div>
-        <div style={{ width: 76 }}>
-          <Meter peak={meter.peak} rms={meter.rms} label="Transport meter" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <Button
+            data-testid="transport-loop"
+            pill
+            color={looping ? 'anchan' : undefined}
+            title={looping ? 'เล่นวนซ้ำ (แตะเพื่อปิด)' : 'เล่นครั้งเดียว (แตะเพื่อเปิดวนซ้ำ)'}
+            onClick={handleToggleLoop}
+            style={{ minWidth: 44, padding: '0 8px', fontSize: 11 }}
+          >
+            {looping ? 'วนซ้ำ' : 'ครั้งเดียว'}
+          </Button>
+          <div style={{ width: 48 }}>
+            <Meter peak={meter.peak} rms={meter.rms} label="Transport meter" />
+          </div>
         </div>
       </section>
 

@@ -534,6 +534,20 @@ export class LiveAudioEngine {
     }
   }
 
+  setLooping(looping: boolean): void {
+    this.looping = looping;
+    if (this.node) {
+      this.node.port.postMessage({
+        type: 'transport',
+        playing: this.isPlaying,
+        seekSample: -1,
+        loopStart: this.loopStart,
+        loopEnd: this.loopEnd,
+        looping: this.looping,
+      });
+    }
+  }
+
   async noteOn(trackIndex1Based: number, midiNote: number, velocity: number, fineTuneCents = 0, pan = 0): Promise<void> {
     await this.ensureReady();
     if (!this.node) return;
